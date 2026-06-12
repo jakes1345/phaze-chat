@@ -1,0 +1,147 @@
+{
+  "owners": [1],
+
+  "personality": {
+    "name": "FRIDAY",
+    "greeting_new_user": "Welcome to FRIDAY Chat, {name}! Glad to have you here.",
+    "greeting_returning": "Hey {name}, welcome back!",
+    "farewell": "See you later, {name}!",
+    "idle_messages": [
+      "Anyone here? Say hi!",
+      "The chat is quiet... too quiet.",
+      "FRIDAY is always watching.",
+      "Tip: Type !help to see what I can do.",
+      "Having fun? Invite a friend!"
+    ],
+    "idle_interval_minutes": 20
+  },
+
+  "commands": {
+    "!help": "Commands: !help !rules !time !roll !flip !uptime !8ball <question> — Say hi to me anytime!",
+    "!rules": "Room Rules: 1) Be respectful. 2) No spam. 3) No hate speech. 4) English in main, other languages in DMs. 5) Have fun!",
+    "!time": "__TIME__",
+    "!uptime": "__UPTIME__",
+    "!roll": "You rolled a __ROLL__!",
+    "!flip": "__FLIP__",
+    "!friday": "Hey! I'm FRIDAY, your chat assistant. Type !help for commands.",
+    "!hi": "Hey!",
+    "!hello": "Hello there!"
+  },
+
+  "eightball": {
+    "trigger": "!8ball",
+    "responses": [
+      "It is certain.",
+      "Without a doubt.",
+      "Yes, definitely.",
+      "You may rely on it.",
+      "As I see it, yes.",
+      "Most likely.",
+      "Outlook good.",
+      "Signs point to yes.",
+      "Reply hazy, try again.",
+      "Ask again later.",
+      "Better not tell you now.",
+      "Cannot predict now.",
+      "Don't count on it.",
+      "My reply is no.",
+      "My sources say no.",
+      "Outlook not so good.",
+      "Very doubtful."
+    ]
+  },
+
+  "triggers": [
+    {
+      "match": "good bot",
+      "mode": "contains_ci",
+      "response": "Thanks!",
+      "cooldown_seconds": 60
+    },
+    {
+      "match": "bad bot",
+      "mode": "contains_ci",
+      "response": "I'm trying my best!",
+      "cooldown_seconds": 60
+    },
+    {
+      "match": "friday",
+      "mode": "word_ci",
+      "response": "You called?",
+      "cooldown_seconds": 30
+    },
+    {
+      "match": "who are you",
+      "mode": "contains_ci",
+      "response": "I'm FRIDAY — your chat bot and room assistant. Type !help to see what I can do.",
+      "cooldown_seconds": 60
+    },
+    {
+      "match": "are you a bot",
+      "mode": "contains_ci",
+      "response": "I'm FRIDAY, a smart room assistant. Not AI — just very well trained.",
+      "cooldown_seconds": 60
+    },
+    {
+      "match": "are you real",
+      "mode": "contains_ci",
+      "response": "As real as the chat you're in.",
+      "cooldown_seconds": 60
+    },
+    {
+      "match": "what time is it",
+      "mode": "contains_ci",
+      "response": "It's __TIME__ (server time).",
+      "cooldown_seconds": 30
+    }
+  ],
+
+  "automod": {
+    "enabled": true,
+    "capsLockDetect": true,
+    "capsLockMax": 70,
+    "floodDetect": true,
+    "linesMax": 5,
+    "spamDetect": true,
+    "maxLetters": 400,
+    "spamSmiliesDetect": true,
+    "maxSmilies": 8,
+    "linkDetect": false,
+    "linkWhitelist": "",
+    "inappDetect": true,
+    "repeatDetect": true,
+    "repeatMax": 3,
+    "maxWarns": 3,
+    "banDurationSeconds": 3600
+  },
+
+  "situations": {
+    "on_join": {
+      "enabled": true,
+      "greeting_mode": "smart",
+      "new_user_threshold_days": 7
+    },
+    "on_leave": {
+      "enabled": false
+    },
+    "on_ban": {
+      "enabled": true,
+      "announce": true,
+      "message": "⚠️ {name} has been removed from the room."
+    },
+    "on_kick": {
+      "enabled": true,
+      "announce": true,
+      "message": "{name} was kicked."
+    },
+    "on_rank_change": {
+      "enabled": true,
+      "messages": {
+        "owner": "{name} is now a room owner!",
+        "mod": "{name} is now a moderator!",
+        "member": "{name} is now a member!",
+        "removed": "{name}'s rank has been removed."
+      }
+    }
+  }
+}

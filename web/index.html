@@ -1,0 +1,3787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PHAZE Chat</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@simonwep/pickr@1.5.1/dist/themes/nano.min.css">
+  <link rel="stylesheet" href="assets/css/chat.css">
+  <link rel="stylesheet" href="assets/css/editchat.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --accent:   #7c3aed;
+      --accent2:  #a78bfa;
+      --cyan:     #06b6d4;
+      --bg:       #08081a;
+      --bg2:      #0f0f23;
+      --border:   rgba(124,58,237,.25);
+      --text:     #e2e8f0;
+      --muted:    #64748b;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* ════════════════════════════════════════════
+       GAME LOADING OVERLAY — pixel / 8-bit style
+    ════════════════════════════════════════════ */
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+    #load-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: #0a0015;
+      z-index: 9999;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      image-rendering: pixelated;
+    }
+    #load-overlay.active { display: flex; }
+
+    /* scanlines */
+    #load-overlay::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 3px,
+        rgba(0,0,0,.18) 3px,
+        rgba(0,0,0,.18) 4px
+      );
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .load-bg {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 70% 60% at 50% 45%, rgba(90,0,180,.25) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    /* 8×8 purple dot grid */
+    .load-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(124,58,237,.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(124,58,237,.06) 1px, transparent 1px);
+      background-size: 16px 16px;
+      pointer-events: none;
+    }
+
+    /* pixel smiley — built from box-shadows, pure CSS */
+    .load-pixel-art {
+      position: relative;
+      z-index: 2;
+      width: 8px; height: 8px;
+      margin-bottom: 20px;
+      /* 16×16 purple smiley face using box-shadow pixel grid */
+      box-shadow:
+        /* row 4 */  24px 24px 0 #7c3aed, 32px 24px 0 #7c3aed, 48px 24px 0 #7c3aed, 56px 24px 0 #7c3aed,
+        /* row 5 */  16px 32px 0 #7c3aed, 40px 32px 0 #7c3aed, 64px 32px 0 #7c3aed,
+        /* row 6 */  8px  40px 0 #7c3aed, 40px 40px 0 #7c3aed, 72px 40px 0 #7c3aed,
+        /* row 7 */  8px  48px 0 #7c3aed, 72px 48px 0 #7c3aed,
+        /* row 8 */  8px  56px 0 #7c3aed, 24px 56px 0 #a78bfa, 40px 56px 0 #7c3aed, 56px 56px 0 #a78bfa, 72px 56px 0 #7c3aed,
+        /* row 9 */  8px  64px 0 #7c3aed, 32px 64px 0 #a78bfa, 48px 64px 0 #a78bfa, 72px 64px 0 #7c3aed,
+        /* row 10 */ 16px 72px 0 #7c3aed, 40px 72px 0 #7c3aed, 64px 72px 0 #7c3aed,
+        /* row 11 */ 24px 80px 0 #7c3aed, 32px 80px 0 #7c3aed, 48px 80px 0 #7c3aed, 56px 80px 0 #7c3aed;
+      animation: pixelBob 1s steps(2) infinite;
+    }
+    @keyframes pixelBob { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+
+    .load-logo {
+      position: relative;
+      z-index: 2;
+      font-family: 'Press Start 2P', 'Courier New', monospace;
+      font-size: clamp(24px, 4vw, 44px);
+      color: #a78bfa;
+      letter-spacing: .15em;
+      margin-bottom: 10px;
+      text-shadow:
+        4px 4px 0 #3b0764,
+        0 0 20px rgba(167,139,250,.5);
+      animation: retroFlicker 5s step-end infinite;
+    }
+    @keyframes retroFlicker {
+      0%,100% { opacity: 1; }
+      94%     { opacity: 1; }
+      95%     { opacity: .5; }
+      96%     { opacity: 1; }
+      98%     { opacity: .7; }
+      99%     { opacity: 1; }
+    }
+
+    .load-room-name {
+      position: relative;
+      z-index: 2;
+      font-family: 'Press Start 2P', monospace;
+      font-size: clamp(6px, 1vw, 9px);
+      color: #7c3aed;
+      letter-spacing: .15em;
+      text-transform: uppercase;
+      margin-bottom: 44px;
+    }
+    .load-room-name::after {
+      content: '_';
+      color: #a78bfa;
+      animation: blink .7s step-end infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+    .load-bar-wrap {
+      position: relative;
+      z-index: 2;
+      width: min(400px, 80vw);
+      margin-bottom: 18px;
+    }
+    .load-pct {
+      position: absolute;
+      right: 0; top: -18px;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 7px;
+      color: #a78bfa;
+    }
+    .load-bar-track {
+      width: 100%;
+      height: 14px;
+      background: #1a0033;
+      border: 2px solid #5b21b6;
+      box-shadow: 0 0 0 1px #000, inset 0 0 6px rgba(0,0,0,.6);
+      position: relative;
+      overflow: hidden;
+    }
+    /* chunky pixel segments inside bar */
+    .load-bar-track::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        90deg,
+        transparent 0px, transparent 14px,
+        rgba(0,0,0,.35) 14px, rgba(0,0,0,.35) 16px
+      );
+      z-index: 2;
+      pointer-events: none;
+    }
+    .load-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #5b21b6, #7c3aed, #a78bfa);
+      box-shadow: 0 0 12px #7c3aed, 0 0 4px #a78bfa;
+      transition: width .35s steps(16, end);
+      position: relative;
+    }
+    .load-bar-fill::after {
+      content: '';
+      position: absolute;
+      right: 0; top: 0;
+      width: 6px; height: 100%;
+      background: #e9d5ff;
+      animation: pixelScan .5s steps(1) infinite;
+    }
+    @keyframes pixelScan { 0%,100%{opacity:1} 50%{opacity:0} }
+
+    .load-status {
+      position: relative;
+      z-index: 2;
+      font-family: 'Press Start 2P', monospace;
+      font-size: clamp(5px, .9vw, 8px);
+      color: #6d28d9;
+      letter-spacing: .08em;
+      height: 18px;
+      text-align: center;
+      text-transform: uppercase;
+    }
+    .load-status span { color: #a78bfa; }
+
+    .load-steps {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      gap: 8px;
+      margin-top: 24px;
+    }
+    .load-step {
+      width: 8px; height: 8px;
+      background: #1a0033;
+      border: 2px solid #3b0764;
+      image-rendering: pixelated;
+      transition: background .1s steps(1);
+    }
+    .load-step.done   { background: #7c3aed; border-color: #a78bfa; }
+    .load-step.active { background: #a78bfa; border-color: #e9d5ff; animation: stepBlink .35s step-end infinite; }
+    @keyframes stepBlink { 0%,100%{background:#a78bfa} 50%{background:#3b0764} }
+
+    /* ════════════════════════════════════════════
+       TOP NAV
+    ════════════════════════════════════════════ */
+    /* ══ NAVBAR ══════════════════════════════════════════════ */
+    #site-nav {
+      position: sticky; top: 0; z-index: 200;
+      background: rgba(8,8,26,.94);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(124,58,237,.18);
+      display: flex; align-items: center;
+      padding: 0 20px; height: 56px; gap: 0;
+    }
+    .nav-logo {
+      font-size: 22px; font-weight: 900; letter-spacing: .1em;
+      background: linear-gradient(90deg, var(--accent2) 0%, var(--cyan) 40%, var(--accent2) 60%, var(--accent2) 100%);
+      background-size: 200% auto;
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+      animation: shimmer 3s linear infinite;
+      margin-right: 28px; text-decoration: none; flex-shrink: 0;
+    }
+    .nav-links { display: flex; gap: 2px; flex: 1; }
+    .nav-links a {
+      color: rgba(148,163,184,.7); text-decoration: none;
+      font-size: 13px; font-weight: 500;
+      padding: 7px 13px; border-radius: 8px;
+      transition: color .15s, background .15s;
+      position: relative;
+    }
+    .nav-links a:hover { color: var(--text); background: rgba(255,255,255,.06); text-decoration: none; }
+    .nav-links a.active { color: var(--accent2); background: rgba(124,58,237,.12); }
+    .nav-links a.active::after {
+      content: ''; position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%);
+      width: 16px; height: 2px; background: var(--accent2); border-radius: 2px;
+    }
+
+    .nav-right { display: flex; align-items: center; gap: 8px; margin-left: 12px; }
+
+    /* Guest buttons */
+    .nav-btn {
+      padding: 7px 18px; border-radius: 8px; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: all .15s; text-decoration: none; display: inline-flex;
+      align-items: center;
+    }
+    .nav-btn-ghost {
+      background: transparent; border: 1px solid rgba(124,58,237,.3); color: var(--muted);
+    }
+    .nav-btn-ghost:hover { border-color: var(--accent2); color: var(--accent2); text-decoration: none; }
+    .nav-btn-solid {
+      background: linear-gradient(135deg, #7c3aed, #6d28d9);
+      border: 1px solid rgba(124,58,237,.5); color: #fff;
+      box-shadow: 0 3px 14px rgba(124,58,237,.35);
+    }
+    .nav-btn-solid:hover { box-shadow: 0 4px 20px rgba(124,58,237,.55); transform: translateY(-1px); text-decoration: none; }
+
+    /* User avatar + dropdown */
+    #nav-user-wrap { position: relative; display: flex; align-items: center; gap: 9px; }
+    #nav-user-av {
+      width: 34px; height: 34px; border-radius: 50%;
+      border: 2px solid rgba(124,58,237,.4); object-fit: cover; cursor: pointer;
+      transition: border-color .15s;
+    }
+    #nav-user-av:hover { border-color: var(--accent2); }
+    #nav-user-nick { font-size: 13px; font-weight: 600; color: var(--text); cursor: pointer; }
+    #nav-user-caret { color: var(--muted); font-size: 10px; cursor: pointer; transition: transform .15s; }
+    #nav-user-wrap.open #nav-user-caret { transform: rotate(180deg); }
+
+    #nav-dropdown {
+      display: none; position: absolute; top: calc(100% + 10px); right: 0;
+      background: rgba(12,12,28,.98); border: 1px solid rgba(124,58,237,.25);
+      border-radius: 12px; padding: 6px; min-width: 170px;
+      box-shadow: 0 12px 40px rgba(0,0,0,.5), 0 0 0 1px rgba(124,58,237,.1);
+      backdrop-filter: blur(12px); z-index: 2000;
+      animation: fadeUp .18s ease;
+    }
+    #nav-user-wrap.open #nav-dropdown { display: block; }
+    .nav-dd-sep { height: 1px; background: rgba(124,58,237,.15); margin: 5px 0; }
+    .nav-dd-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px; border-radius: 8px; font-size: 13px;
+      color: var(--text); text-decoration: none; cursor: pointer;
+      transition: background .12s;
+    }
+    .nav-dd-item:hover { background: rgba(124,58,237,.12); text-decoration: none; color: var(--text); }
+    .nav-dd-item.danger { color: #f87171; }
+    .nav-dd-item.danger:hover { background: rgba(239,68,68,.1); }
+    .nav-dd-icon { font-size: 15px; width: 18px; text-align: center; }
+
+    /* Mobile hamburger */
+    #nav-burger {
+      display: none; background: none; border: 1px solid rgba(124,58,237,.3);
+      border-radius: 7px; color: var(--text); font-size: 18px;
+      cursor: pointer; padding: 5px 9px; margin-left: 6px;
+      transition: border-color .15s;
+    }
+    #nav-burger:hover { border-color: var(--accent2); }
+    @media (max-width: 680px) {
+      #nav-burger { display: block; }
+      .nav-links {
+        display: none; position: absolute; top: 56px; left: 0; right: 0;
+        background: rgba(8,8,26,.98); border-bottom: 1px solid rgba(124,58,237,.2);
+        flex-direction: column; padding: 8px; gap: 2px; z-index: 199;
+      }
+      .nav-links.open { display: flex; }
+      .nav-links a { padding: 10px 14px; }
+    }
+
+    #nav-conn-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: #ef4444;
+      animation: dotPulse 1.8s infinite;
+      display: none;
+    }
+    #nav-conn-dot.show { display: block; }
+    #nav-conn-dot.ok   { background: #22c55e; animation: none; }
+    @keyframes dotPulse { 0%,100%{opacity:1} 50%{opacity:.2} }
+
+    #gear-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--accent2);
+      padding: 5px 10px;
+      font-size: 15px;
+      cursor: pointer;
+      transition: background .15s;
+      display: none;
+    }
+    #gear-btn:hover { background: rgba(124,58,237,.15); }
+
+    /* ════════════════════════════════════════════
+       LANDING PAGE
+    ════════════════════════════════════════════ */
+    #landing {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Welcome bar (slim, replaces big hero) ── */
+    .welcome-bar {
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      background: rgba(124,58,237,.05);
+    }
+    .welcome-bar-text {
+      font-size: 13px;
+      color: var(--muted);
+      flex: 1;
+      min-width: 200px;
+    }
+    .welcome-bar-text strong { color: var(--accent2); }
+    .welcome-join {
+      display: flex;
+      gap: 0;
+      background: rgba(255,255,255,.04);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .welcome-join input {
+      background: none;
+      border: none;
+      padding: 7px 14px;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      width: 200px;
+    }
+    .welcome-join input::placeholder { color: var(--muted); }
+    .welcome-join button {
+      background: var(--accent);
+      border: none;
+      padding: 7px 16px;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .15s;
+      white-space: nowrap;
+      border-left: 1px solid rgba(124,58,237,.4);
+    }
+    .welcome-join button:hover { background: #6d28d9; }
+
+    .btn-primary {
+      padding: 8px 20px;
+      background: var(--accent);
+      border: none;
+      border-radius: 6px;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .15s;
+      text-decoration: none;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .btn-primary:hover { background: #6d28d9; }
+
+    /* ── Featured chat ── */
+    #featured-section {
+      max-width: 1100px;
+      margin: 0 auto 28px;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 0 40px rgba(124,58,237,.35), 0 2px 24px rgba(0,0,0,.5);
+      border: 1px solid rgba(124,58,237,.3);
+      animation: fadeUp .5s ease both;
+    }
+    #featured-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: linear-gradient(90deg, rgba(124,58,237,.25), rgba(6,182,212,.1));
+      border-bottom: 1px solid rgba(124,58,237,.2);
+    }
+    #featured-title-wrap { display:flex; align-items:center; gap:10px; }
+    #featured-live-badge {
+      font-size: 10px; font-weight: 700; letter-spacing: .08em;
+      color: #22c55e; text-transform: uppercase;
+      animation: glow-pulse 2s ease-in-out infinite;
+    }
+    #featured-room-name { font-size: 15px; font-weight: 700; color: #e2d9f3; }
+    #featured-user-count { font-size: 12px; color: #a78bfa; }
+    #featured-topic { font-size: 12px; color: rgba(255,255,255,.45); max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #featured-chat-area { width: 100%; height: 620px; background: #08081a; }
+    #featured-chat-area iframe { width:100%; height:100%; border:none; display:block; }
+    @media (max-width: 860px) {
+      #featured-chat-area { height: 75vh; }
+    }
+
+    /* ── Main content grid ── */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 280px;
+      gap: 20px;
+      max-width: 1100px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 0 24px 48px;
+    }
+    @media (max-width: 860px) {
+      .main-grid { grid-template-columns: 1fr; }
+      .whats-new-col { order: -1; }
+    }
+
+    /* ── Section header ── */
+    .sec-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .sec-title {
+      font-size: 13px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--muted);
+    }
+    .sec-link {
+      font-size: 12px;
+      color: var(--accent2);
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .sec-link:hover { text-decoration: underline; }
+
+    /* ── Search bar ── */
+    .rooms-search {
+      position: relative;
+      margin-bottom: 14px;
+    }
+    .rooms-search input {
+      width: 100%;
+      background: rgba(255,255,255,.05);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 9px 14px 9px 36px;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      transition: border-color .15s;
+    }
+    .rooms-search input:focus { border-color: rgba(124,58,237,.5); }
+    .rooms-search input::placeholder { color: var(--muted); }
+    .rooms-search::before {
+      content: '🔍';
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 12px;
+      pointer-events: none;
+    }
+
+    /* ── Room cards grid ── */
+    .rooms-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 8px;
+    }
+
+    .room-card {
+      background: rgba(255,255,255,.03);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: border-color .15s, transform .1s, box-shadow .15s;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+    .room-card:hover {
+      border-color: rgba(124,58,237,.5);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 20px rgba(124,58,237,.2);
+    }
+
+    /* Room bg thumbnail — top part of card */
+    .room-card-thumb {
+      width: 100%; height: 80px;
+      background: linear-gradient(135deg, #1a0a35, #0f0520);
+      background-size: cover;
+      background-position: center;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .room-card-thumb-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, transparent 40%, rgba(0,0,0,.7) 100%);
+    }
+    .room-card-thumb-count {
+      position: absolute;
+      top: 6px; right: 6px;
+      background: rgba(0,0,0,.7);
+      border: 1px solid rgba(255,255,255,.15);
+      border-radius: 99px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #22c55e;
+      padding: 1px 7px;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .room-card-thumb-count::before {
+      content: '●';
+      font-size: 7px;
+      animation: dotPulse 2s infinite;
+    }
+
+    .room-card-body {
+      padding: 10px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+    .room-card-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .room-card-desc {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .room-card-join-btn {
+      margin-top: 6px;
+      padding: 5px 0;
+      background: var(--accent);
+      border: none;
+      border-radius: 4px;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      width: 100%;
+      opacity: 0;
+      transition: opacity .15s;
+    }
+    .room-card:hover .room-card-join-btn { opacity: 1; }
+
+    /* skeleton cards */
+    .room-card-skel { animation: skelPulse 1.5s ease-in-out infinite; }
+    .room-card-skel .skel-line {
+      background: rgba(255,255,255,.06);
+      border-radius: 4px;
+    }
+    @keyframes skelPulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    /* ── What's New column ── */
+    .whats-new-col { display: flex; flex-direction: column; gap: 16px; }
+
+    .panel {
+      background: rgba(255,255,255,.03);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .panel-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .panel-head-icon { font-size: 14px; }
+    .panel-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+
+    .news-item { display: flex; flex-direction: column; gap: 4px; }
+    .news-tag {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      padding: 2px 7px;
+      border-radius: 99px;
+      display: inline-block;
+      width: fit-content;
+    }
+    .news-tag-new   { background: rgba(34,197,94,.15);  color: #22c55e;  border: 1px solid rgba(34,197,94,.3); }
+    .news-tag-update{ background: rgba(124,58,237,.15); color: var(--accent2); border: 1px solid var(--border); }
+    .news-tag-fix   { background: rgba(6,182,212,.12);  color: var(--cyan); border: 1px solid rgba(6,182,212,.25); }
+    .news-title { font-size: 13px; font-weight: 600; color: var(--text); }
+    .news-date  { font-size: 11px; color: var(--muted); }
+    .news-divider { height: 1px; background: var(--border); }
+
+    /* online count badge */
+    .online-badge {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: rgba(34,197,94,.06);
+      border-radius: 7px;
+    }
+    .online-badge-left { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); }
+    .online-badge-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; animation: dotPulse 2s infinite; }
+    .online-badge-num { font-size: 18px; font-weight: 800; color: #22c55e; }
+
+    /* ── Chat page ── */
+    #chat-wrap {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 16px 32px;
+      gap: 0;
+      /* site theme: dark bg with soft accent glows (matches :root tokens) */
+      background:
+        radial-gradient(900px 500px at 15% 0%, rgba(124,58,237,.18), transparent 60%),
+        radial-gradient(900px 500px at 85% 100%, rgba(6,182,212,.12), transparent 60%),
+        var(--bg);
+      flex: 1;
+      min-height: calc(100vh - 52px);
+    }
+
+    #chat-room-header {
+      width: 900px;
+      max-width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 4px 10px;
+    }
+    #chat-room-header h2 {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0;
+    }
+    #chat-room-header .room-back {
+      font-size: 11px;
+      color: var(--muted);
+      text-decoration: none;
+      cursor: pointer;
+      transition: color .15s;
+    }
+    #chat-room-header .room-back:hover { color: #a78bfa; }
+    #chat-room-header .room-gear { margin-left: auto; }
+
+    #chat-box {
+      width: 900px;
+      height: 560px;
+      max-width: 100%;
+      flex-shrink: 0;
+      position: relative;
+      border: 1px solid rgba(124,58,237,.35);
+      border-radius: 10px;
+      box-shadow: 0 0 0 1px rgba(124,58,237,.1), 0 20px 60px rgba(0,0,0,.8), 0 0 80px rgba(124,58,237,.08);
+      overflow: hidden;
+    }
+    #chat-area { width: 100%; height: 100%; }
+
+    @media (max-width: 940px) {
+      #chat-box, #chat-room-header { width: 100%; }
+      #chat-box { height: 480px; border-radius: 8px; }
+    }
+
+    /* ── EditChat panel ── */
+    #editchat-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.6);
+      z-index: 300;
+      backdrop-filter: blur(4px);
+    }
+    #editchat-overlay.open { display: flex; align-items: flex-start; justify-content: flex-end; }
+    #editchat-panel {
+      width: min(560px, 95vw);
+      height: 100vh;
+      background: rgba(10,10,22,.99);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+    }
+    #editchat-panel-header {
+      display: flex;
+      align-items: center;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    #editchat-panel-header span { font-size: 14px; font-weight: 700; color: var(--accent2); flex: 1; }
+    #editchat-close {
+      background: none; border: none; color: var(--muted); font-size: 18px;
+      cursor: pointer; padding: 2px 6px; border-radius: 3px;
+    }
+    #editchat-close:hover { color: var(--text); }
+    #editchat-mount { flex: 1; overflow-y: auto; }
+    #editchat-mount .pec-root { border: none; border-radius: 0; height: 100%; }
+
+    /* ── Floating orbs background ── */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 0;
+      filter: blur(60px);
+      animation: orbFloat linear infinite;
+    }
+    .orb-1 { width: 380px; height: 380px; background: radial-gradient(circle, rgba(124,58,237,.18), transparent 70%); top: -80px; left: -80px; animation-duration: 18s; }
+    .orb-2 { width: 300px; height: 300px; background: radial-gradient(circle, rgba(6,182,212,.13), transparent 70%); top: 40%; right: -60px; animation-duration: 22s; animation-delay: -6s; }
+    .orb-3 { width: 260px; height: 260px; background: radial-gradient(circle, rgba(167,139,250,.12), transparent 70%); bottom: 5%; left: 30%; animation-duration: 26s; animation-delay: -12s; }
+    @keyframes orbFloat {
+      0%   { transform: translateY(0) scale(1); }
+      33%  { transform: translateY(-30px) scale(1.04); }
+      66%  { transform: translateY(20px) scale(.97); }
+      100% { transform: translateY(0) scale(1); }
+    }
+
+    /* ── Page entrance animations ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(22px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+    @keyframes shimmer {
+      0%   { background-position: -200% center; }
+      100% { background-position: 200% center; }
+    }
+    @keyframes glow-pulse {
+      0%, 100% { box-shadow: 0 0 12px rgba(124,58,237,.3); }
+      50%       { box-shadow: 0 0 28px rgba(124,58,237,.6), 0 0 48px rgba(124,58,237,.2); }
+    }
+
+    .welcome-bar     { animation: fadeUp .55s ease both; }
+    .sec-header      { animation: fadeUp .5s ease .08s both; }
+    .rooms-search    { animation: fadeUp .5s ease .12s both; }
+    .rooms-grid      { animation: fadeUp .5s ease .18s both; }
+    .whats-new-col   { animation: fadeUp .5s ease .22s both; }
+    .site-footer     { animation: fadeIn .6s ease .4s both; }
+
+    /* Staggered room card entrance */
+    .room-card { animation: fadeUp .4s ease both; }
+    .room-card:nth-child(1) { animation-delay: .05s; }
+    .room-card:nth-child(2) { animation-delay: .10s; }
+    .room-card:nth-child(3) { animation-delay: .15s; }
+    .room-card:nth-child(4) { animation-delay: .20s; }
+    .room-card:nth-child(5) { animation-delay: .25s; }
+    .room-card:nth-child(6) { animation-delay: .30s; }
+    .room-card:nth-child(n+7) { animation-delay: .35s; }
+
+    /* Enhanced room card hover */
+    .room-card { transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+    .room-card:hover {
+      transform: translateY(-4px) scale(1.02);
+      box-shadow: 0 8px 32px rgba(124,58,237,.35), 0 0 0 1px rgba(124,58,237,.3);
+      border-color: rgba(124,58,237,.5);
+    }
+    .room-card-join-btn:hover {
+      background: linear-gradient(135deg, #7c3aed, #06b6d4);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 16px rgba(124,58,237,.4);
+    }
+
+    /* Welcome bar glow animation */
+    .welcome-bar { animation: fadeUp .55s ease both, glow-pulse 4s ease-in-out 1s infinite; }
+
+    /* Particle dots layer */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        radial-gradient(rgba(124,58,237,.25) 1px, transparent 1px),
+        radial-gradient(rgba(6,182,212,.15) 1px, transparent 1px);
+      background-size: 60px 60px, 90px 90px;
+      background-position: 0 0, 30px 30px;
+      pointer-events: none;
+      z-index: 0;
+      animation: driftDots 40s linear infinite;
+    }
+    @keyframes driftDots {
+      from { background-position: 0 0, 30px 30px; }
+      to   { background-position: 60px 60px, 90px 90px; }
+    }
+
+    /* Make content sit above the dot layer */
+    #site-nav, #landing, #view-login, #view-register, #chat-wrap, #load-overlay, #editchat-overlay {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Nav logo shimmer */
+    .nav-logo {
+      background: linear-gradient(90deg, var(--accent2) 0%, var(--cyan) 40%, var(--accent2) 60%, var(--accent2) 100%);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: shimmer 3s linear infinite;
+    }
+
+    /* ── SPA page chrome ── */
+    .spa-wrap { max-width: 1000px; margin: 0 auto; padding: 36px 20px 60px; position: relative; z-index: 1; }
+    .spa-header {
+      display: flex; align-items: center; gap: 16px; margin-bottom: 32px;
+      animation: fadeUp .4s ease both;
+    }
+    .spa-header-icon { font-size: 32px; }
+    .spa-title { font-size: 24px; font-weight: 900; color: var(--text); }
+    .spa-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .spa-loading { color: var(--muted); font-size: 14px; padding: 60px 0; text-align: center; }
+    .spa-input {
+      padding: 11px 14px; background: rgba(255,255,255,.05); border: 1px solid rgba(124,58,237,.2);
+      border-radius: 9px; color: var(--text); font-size: 14px; outline: none; font-family: inherit;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .spa-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(124,58,237,.15); }
+    .spa-btn {
+      padding: 11px 22px; background: linear-gradient(135deg, #7c3aed, #6d28d9); color: #fff;
+      border: none; border-radius: 9px; font-size: 13px; font-weight: 700; cursor: pointer;
+      box-shadow: 0 4px 16px rgba(124,58,237,.35); transition: transform .15s, box-shadow .15s;
+      font-family: inherit;
+    }
+    .spa-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 22px rgba(124,58,237,.5); }
+    .spa-bal {
+      margin-left: auto; display: flex; align-items: center; gap: 7px;
+      background: rgba(124,58,237,.12); border: 1px solid rgba(124,58,237,.3);
+      border-radius: 20px; padding: 6px 14px; font-size: 13px; color: var(--accent2); font-weight: 700;
+    }
+    .spa-bal-icon { font-size: 16px; }
+    .spa-bal-get {
+      margin-left: 8px; padding: 3px 10px; background: rgba(124,58,237,.25); border-radius: 12px;
+      color: var(--accent2); font-size: 11px; font-weight: 700; text-decoration: none;
+    }
+    .grad-text {
+      background: linear-gradient(90deg, var(--accent2), var(--cyan));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+
+    /* ── Store ── */
+    .store-section { margin-bottom: 32px; animation: fadeUp .4s ease both; }
+    .store-section-head {
+      font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+      color: var(--muted); margin: 0 0 12px; display: flex; align-items: center; gap: 10px;
+    }
+    .store-section-head::after { content: ''; flex: 1; height: 1px; background: rgba(124,58,237,.18); }
+    .store-loading { text-align: center; color: var(--muted); padding: 60px; font-size: 14px; }
+    .power-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px;
+    }
+    .power-card {
+      background: rgba(15,15,30,.85); border: 1px solid rgba(124,58,237,.18); border-radius: 12px;
+      padding: 16px; display: flex; flex-direction: column; gap: 8px;
+      transition: border-color .15s, transform .15s, box-shadow .15s; position: relative; overflow: hidden;
+      animation: fadeUp .4s ease both;
+    }
+    .power-card:hover { border-color: rgba(124,58,237,.5); transform: translateY(-2px); box-shadow: 0 6px 24px rgba(124,58,237,.18); }
+    .power-card.owned { border-color: rgba(16,185,129,.3); }
+    .power-card.owned::after { content: '✓ Owned'; position: absolute; top: 8px; right: 10px; font-size: 10px; font-weight: 700; color: #10b981; }
+    .pcard-icon { width: 44px; height: 44px; background: rgba(124,58,237,.15); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+    .pcard-name { font-size: 14px; font-weight: 800; color: var(--text); }
+    .pcard-desc { font-size: 11px; color: var(--muted); line-height: 1.5; flex: 1; }
+    .pcard-price { font-size: 13px; font-weight: 700; color: var(--accent2); }
+    .pcard-btn {
+      width: 100%; padding: 7px; border: none; border-radius: 7px; font-size: 12px; font-weight: 700;
+      cursor: pointer; transition: background .15s; font-family: inherit;
+    }
+    .pcard-btn.buy { background: #7c3aed; color: #fff; }
+    .pcard-btn.buy:hover { background: #6d28d9; }
+    .pcard-btn.owned-btn { background: rgba(16,185,129,.15); color: #10b981; cursor: default; }
+    .pcard-btn.no-bal { background: rgba(100,116,139,.15); color: var(--muted); cursor: default; }
+
+    /* ── Power hover tooltip ── */
+    .power-tooltip {
+      position: fixed; z-index: 9999;
+      background: rgba(10,5,25,.97); border: 1px solid rgba(124,58,237,.5);
+      border-radius: 12px; padding: 14px 16px; width: 230px;
+      box-shadow: 0 8px 40px rgba(0,0,0,.7), 0 0 0 1px rgba(124,58,237,.2);
+      pointer-events: none; opacity: 0; transition: opacity .15s;
+      backdrop-filter: blur(12px);
+    }
+    .power-tooltip.visible { opacity: 1; }
+    .ptip-icon { font-size: 30px; margin-bottom: 8px; display: block; text-align: center; }
+    .ptip-name { font-size: 14px; font-weight: 800; color: #e2d9f3; margin-bottom: 4px; text-align: center; }
+    .ptip-type { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--accent2); text-align: center; margin-bottom: 8px; }
+    .ptip-desc { font-size: 12px; color: rgba(255,255,255,.65); line-height: 1.55; }
+    .ptip-preview { margin-top: 10px; padding: 8px; background: rgba(124,58,237,.1); border-radius: 8px; }
+    .ptip-preview-label { font-size: 10px; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; letter-spacing: .08em; }
+    .ptip-demo-name { font-size: 13px; font-weight: 700; display: inline-block; }
+    .ptip-demo-msg { font-size: 12px; color: rgba(255,255,255,.7); margin-top: 3px; }
+    .ptip-price-row { margin-top: 10px; display: flex; align-items: center; justify-content: space-between; }
+    .ptip-price { font-size: 14px; font-weight: 800; color: var(--accent2); }
+    .ptip-divider { height: 1px; background: rgba(124,58,237,.15); margin: 8px 0; }
+
+    /* ── Get Phaze ── */
+    .gp-hero { text-align: center; padding: 20px 0 36px; animation: fadeUp .4s ease both; }
+    .gp-hero-title { font-size: 36px; font-weight: 900; margin-bottom: 10px; }
+    .gp-hero-sub { font-size: 14px; color: var(--muted); max-width: 480px; margin: 0 auto 20px; }
+    .gp-pkgs {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px;
+      margin-bottom: 40px;
+    }
+    .gp-pkg {
+      background: rgba(15,15,30,.9); border: 1px solid rgba(124,58,237,.2); border-radius: 14px;
+      padding: 24px 20px; display: flex; flex-direction: column; gap: 10px; position: relative;
+      cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s;
+      animation: fadeUp .45s ease both;
+    }
+    .gp-pkg:nth-child(1){animation-delay:.08s} .gp-pkg:nth-child(2){animation-delay:.14s}
+    .gp-pkg:nth-child(3){animation-delay:.20s} .gp-pkg:nth-child(4){animation-delay:.26s}
+    .gp-pkg:hover { transform: translateY(-3px); border-color: rgba(124,58,237,.5); box-shadow: 0 8px 28px rgba(124,58,237,.2); }
+    .gp-pkg.featured { border-color: var(--cyan); box-shadow: 0 0 0 1px var(--cyan), 0 8px 28px rgba(6,182,212,.12); }
+    .gp-pkg-badge { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); background: var(--cyan); color: #000; font-size: 10px; font-weight: 900; padding: 3px 12px; border-radius: 20px; white-space: nowrap; }
+    .gp-pkg-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+    .gp-pkg-amount { font-size: 28px; font-weight: 900; }
+    .gp-pkg-bonus { font-size: 12px; color: #10b981; font-weight: 600; min-height: 18px; }
+    .gp-pkg-divider { height: 1px; background: rgba(124,58,237,.15); }
+    .gp-pkg-price { font-size: 22px; font-weight: 800; color: var(--text); }
+    .gp-pkg-sub { font-size: 11px; color: var(--muted); }
+    .gp-pkg-btn { width: 100%; padding: 9px; border: none; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; background: #7c3aed; color: #fff; transition: opacity .15s; font-family: inherit; }
+    .gp-pkg-btn:hover { opacity: .85; }
+    .gp-pkg.featured .gp-pkg-btn { background: var(--cyan); color: #000; }
+    .gp-earn { background: rgba(15,15,30,.8); border: 1px solid rgba(124,58,237,.18); border-radius: 14px; padding: 24px; animation: fadeUp .5s ease .3s both; }
+    .gp-earn-title { font-size: 15px; font-weight: 700; margin-bottom: 16px; }
+    .gp-earn-grid { display: flex; flex-direction: column; gap: 2px; }
+    .gp-earn-item { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border-radius: 8px; transition: background .12s; }
+    .gp-earn-item:hover { background: rgba(124,58,237,.07); }
+    .gp-earn-ic { width: 32px; height: 32px; border-radius: 8px; background: rgba(124,58,237,.12); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+    .gp-earn-info { flex: 1; }
+    .gp-earn-name { font-size: 13px; font-weight: 600; }
+    .gp-earn-sub { font-size: 11px; color: var(--muted); }
+    .gp-earn-amt { color: var(--accent2); font-weight: 700; font-size: 13px; }
+
+    /* ── Avatar picker ── */
+    .av-cell { width:52px;height:52px;border-radius:8px;border:2px solid transparent;cursor:pointer;overflow:hidden;transition:border-color .12s,transform .1s;background:rgba(255,255,255,.04);flex-shrink:0; }
+    .av-cell img { width:100%;height:100%;object-fit:cover;display:block; }
+    .av-cell:hover { border-color:rgba(124,58,237,.5);transform:scale(1.08); }
+    .av-cell.selected { border-color:var(--accent2);box-shadow:0 0 0 2px rgba(124,58,237,.3); }
+    #av-grid::-webkit-scrollbar { width:5px; }
+    #av-grid::-webkit-scrollbar-thumb { background:rgba(124,58,237,.35);border-radius:3px; }
+
+    /* ── Create room modal ── */
+    #create-room-modal { display:none; }
+    #create-room-modal.open { display:flex; }
+
+    /* ── Transfer / Gifts ── */
+    .tx-row { display:flex; align-items:center; gap:12px; padding:10px 12px; background:rgba(14,14,28,.7); border:1px solid rgba(124,58,237,.1); border-radius:9px; margin-bottom:7px; font-size:12px; }
+    .tx-row .tx-icon { font-size:18px; flex-shrink:0; }
+    .tx-row .tx-info { flex:1; min-width:0; }
+    .tx-row .tx-name { color:#e2d9f3; font-weight:600; }
+    .tx-row .tx-sub  { color:rgba(255,255,255,.35); margin-top:1px; }
+    .tx-row .tx-amt  { font-weight:800; color:#a78bfa; flex-shrink:0; }
+    .gi-pcard { background:rgba(14,14,28,.85); border:2px solid rgba(124,58,237,.15); border-radius:10px; padding:12px 10px; cursor:pointer; transition:border-color .15s,background .15s; text-align:center; }
+    .gi-pcard:hover  { border-color:rgba(124,58,237,.45); background:rgba(124,58,237,.08); }
+    .gi-pcard.selected { border-color:var(--accent2); background:rgba(124,58,237,.18); }
+    .gi-pcard-icon { font-size:24px; margin-bottom:5px; }
+    .gi-pcard-name { font-size:11px; font-weight:700; color:#e2d9f3; }
+    .gi-pcard-type { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; margin-top:2px; }
+
+    /* ── Rooms search ── */
+    .rs-sort { background:none; border:1px solid rgba(124,58,237,.22); color:rgba(255,255,255,.45); font-size:12px; font-weight:600; padding:7px 13px; border-radius:8px; cursor:pointer; transition:all .15s; font-family:inherit; }
+    .rs-sort:hover { border-color:rgba(124,58,237,.5); color:#e2d9f3; }
+    .rs-sort.active { background:rgba(124,58,237,.2); border-color:var(--accent2); color:#c4b5fd; }
+    .rs-card { background:rgba(14,14,28,.9); border:1px solid rgba(124,58,237,.16); border-radius:12px; overflow:hidden; cursor:pointer; transition:border-color .15s,box-shadow .15s,transform .12s; display:flex; flex-direction:column; }
+    .rs-card:hover { border-color:rgba(124,58,237,.45); box-shadow:0 6px 24px rgba(124,58,237,.18); transform:translateY(-2px); }
+    .rs-thumb { height:80px; position:relative; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .rs-thumb-overlay { position:absolute; inset:0; background:linear-gradient(to bottom, transparent 40%, rgba(8,8,20,.9)); }
+    .rs-thumb-icon { font-size:28px; z-index:1; }
+    .rs-online-badge { position:absolute; top:8px; right:8px; background:rgba(16,185,129,.2); border:1px solid rgba(16,185,129,.4); color:#34d399; font-size:10px; font-weight:700; padding:2px 7px; border-radius:20px; z-index:2; }
+    .rs-featured-badge { position:absolute; top:8px; left:8px; background:rgba(245,158,11,.18); border:1px solid rgba(245,158,11,.35); color:#f59e0b; font-size:10px; font-weight:700; padding:2px 7px; border-radius:20px; z-index:2; }
+    .rs-body { padding:12px 14px; flex:1; display:flex; flex-direction:column; gap:4px; }
+    .rs-name { font-size:14px; font-weight:800; color:#e2d9f3; }
+    .rs-topic { font-size:12px; color:rgba(255,255,255,.45); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .rs-footer { display:flex; align-items:center; justify-content:space-between; margin-top:8px; }
+    .rs-capacity { font-size:11px; color:rgba(255,255,255,.3); }
+    .rs-join-btn { background:var(--accent2); border:none; color:#fff; font-size:11px; font-weight:700; padding:5px 13px; border-radius:6px; cursor:pointer; transition:opacity .15s; font-family:inherit; }
+    .rs-join-btn:hover { opacity:.85; }
+    .rs-skeleton { background:rgba(124,58,237,.06); border:1px solid rgba(124,58,237,.1); border-radius:12px; height:160px; animation:pulse 1.5s ease infinite; }
+    @keyframes pulse { 0%,100%{opacity:.4} 50%{opacity:.8} }
+
+    /* ── Admin ── */
+    .adm-tab { background:none; border:none; border-bottom:2px solid transparent; color:rgba(255,255,255,.45); font-size:13px; font-weight:600; padding:8px 16px; cursor:pointer; transition:color .15s,border-color .15s; font-family:inherit; margin-bottom:-1px; }
+    .adm-tab:hover { color:#e2d9f3; }
+    .adm-tab.active { color:#a78bfa; border-bottom-color:#a78bfa; }
+    .adm-panel { animation:fadeUp .3s ease both; }
+    .adm-btn-primary { background:var(--accent2); border:none; color:#fff; font-size:12px; font-weight:700; padding:8px 16px; border-radius:8px; cursor:pointer; transition:opacity .15s; font-family:inherit; }
+    .adm-btn-primary:hover { opacity:.85; }
+    .adm-btn-ghost { background:none; border:1px solid rgba(124,58,237,.35); color:var(--muted); font-size:12px; font-weight:600; padding:8px 16px; border-radius:8px; cursor:pointer; transition:border-color .15s,color .15s; font-family:inherit; }
+    .adm-btn-ghost:hover { border-color:var(--accent2); color:#e2d9f3; }
+    .adm-btn-danger { background:none; border:1px solid rgba(239,68,68,.3); color:#f87171; font-size:11px; font-weight:600; padding:5px 10px; border-radius:6px; cursor:pointer; transition:background .15s; font-family:inherit; }
+    .adm-btn-danger:hover { background:rgba(239,68,68,.1); }
+    .adm-btn-sm { background:none; border:1px solid rgba(124,58,237,.3); color:#a78bfa; font-size:11px; font-weight:600; padding:5px 10px; border-radius:6px; cursor:pointer; transition:background .15s; font-family:inherit; }
+    .adm-btn-sm:hover { background:rgba(124,58,237,.12); }
+    .adm-row { display:flex; align-items:center; gap:12px; padding:12px 14px; background:rgba(15,15,30,.85); border:1px solid rgba(124,58,237,.14); border-radius:10px; margin-bottom:8px; }
+    .adm-row:hover { border-color:rgba(124,58,237,.3); }
+    .adm-row-info { flex:1; min-width:0; }
+    .adm-row-name { font-size:13px; font-weight:700; color:#e2d9f3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .adm-row-sub  { font-size:11px; color:rgba(255,255,255,.4); margin-top:2px; }
+    .adm-row-actions { display:flex; gap:6px; flex-shrink:0; }
+    .adm-badge { display:inline-flex; align-items:center; padding:2px 8px; border-radius:4px; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
+    .adm-badge-featured { background:rgba(245,158,11,.15); color:#f59e0b; border:1px solid rgba(245,158,11,.3); }
+    .adm-badge-rank { background:rgba(124,58,237,.15); color:#a78bfa; border:1px solid rgba(124,58,237,.3); }
+    .adm-badge-banned { background:rgba(239,68,68,.12); color:#f87171; border:1px solid rgba(239,68,68,.25); }
+    .adm-field { display:flex; flex-direction:column; gap:5px; }
+    .adm-field label { font-size:11px; font-weight:700; color:rgba(255,255,255,.5); text-transform:uppercase; letter-spacing:.06em; }
+    .adm-field input { padding:9px 12px; background:rgba(255,255,255,.05); border:1px solid rgba(124,58,237,.25); border-radius:8px; color:#e2d9f3; font-size:13px; outline:none; font-family:inherit; }
+    .adm-field input:focus { border-color:var(--accent2); }
+    .adm-toggle-wrap { display:inline-flex; align-items:center; cursor:pointer; }
+    .adm-toggle-wrap input { display:none; }
+    .adm-toggle { width:36px; height:20px; background:rgba(255,255,255,.1); border-radius:10px; position:relative; transition:background .2s; }
+    .adm-toggle::after { content:''; position:absolute; top:3px; left:3px; width:14px; height:14px; background:#fff; border-radius:50%; transition:transform .2s; }
+    .adm-toggle-wrap input:checked ~ .adm-toggle { background:var(--accent2); }
+    .adm-toggle-wrap input:checked ~ .adm-toggle::after { transform:translateX(16px); }
+    .adm-empty { text-align:center; color:rgba(255,255,255,.3); font-size:13px; padding:32px 0; }
+    #adm-room-modal { display:none; }
+    #adm-room-modal.open { display:flex; }
+
+    /* ── Wiki ── */
+    .wiki-card { background:rgba(15,15,30,.85); border:1px solid rgba(124,58,237,.18); border-radius:12px; overflow:hidden; cursor:pointer; transition:border-color .15s,box-shadow .15s; animation:fadeUp .4s ease both; }
+    .wiki-card:hover { border-color:rgba(124,58,237,.45); box-shadow:0 4px 20px rgba(124,58,237,.15); }
+    .wiki-card-head { display:flex; align-items:center; gap:12px; padding:14px 16px; }
+    .wiki-icon { font-size:22px; flex-shrink:0; }
+    .wiki-title { font-size:13px; font-weight:700; color:#e2d9f3; }
+    .wiki-cat { font-size:10px; color:var(--accent2); text-transform:uppercase; letter-spacing:.08em; margin-top:2px; }
+    .wiki-arrow { margin-left:auto; font-size:18px; color:rgba(255,255,255,.3); transition:transform .2s,color .15s; }
+    .wiki-card.open .wiki-arrow { transform:rotate(90deg); color:var(--accent2); }
+    .wiki-body { font-size:12px; color:rgba(255,255,255,.6); line-height:1.6; padding:0 16px 0; max-height:0; overflow:hidden; transition:max-height .25s,padding .25s; }
+    .wiki-card.open .wiki-body { max-height:200px; padding:0 16px 14px; }
+
+    /* ── FAQ/Help ── */
+    .faq-item { background:rgba(15,15,30,.85); border:1px solid rgba(124,58,237,.18); border-radius:10px; cursor:pointer; transition:border-color .15s; animation:fadeUp .35s ease both; }
+    .faq-item:hover { border-color:rgba(124,58,237,.4); }
+    .faq-q { display:flex; align-items:center; justify-content:space-between; padding:14px 16px; font-size:13px; font-weight:600; color:#e2d9f3; }
+    .faq-caret { font-size:18px; color:rgba(255,255,255,.3); transition:transform .2s; }
+    .faq-item.open .faq-caret { transform:rotate(90deg); color:var(--accent2); }
+    .faq-a { font-size:12px; color:rgba(255,255,255,.6); line-height:1.6; padding:0 16px 0; max-height:0; overflow:hidden; transition:max-height .25s,padding .25s; }
+    .faq-item.open .faq-a { max-height:200px; padding:0 16px 14px; }
+
+    /* ── Profile ── */
+    .profile-card-spa {
+      display: flex; gap: 28px; background: rgba(15,15,30,.9); border: 1px solid rgba(124,58,237,.2);
+      border-radius: 16px; padding: 32px; margin-bottom: 24px;
+      animation: fadeUp .45s ease both;
+    }
+    .profile-av-wrap img { width: 100px; height: 100px; border-radius: 50%; border: 3px solid rgba(124,58,237,.5); object-fit: cover; }
+    .profile-info-spa { flex: 1; }
+    .pv-nick { font-size: 22px; font-weight: 900; margin-bottom: 4px; }
+    .pv-handle { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+    .pv-rank-badge { display: inline-block; padding: 3px 12px; border-radius: 20px; font-size: 11px; font-weight: 700; background: rgba(124,58,237,.2); color: var(--accent2); margin-bottom: 16px; }
+    .pv-stats { display: flex; gap: 20px; }
+    .pv-stat { text-align: center; }
+    .pv-stat-val { font-size: 20px; font-weight: 800; color: var(--accent2); }
+    .pv-stat-lbl { font-size: 11px; color: var(--muted); }
+    .pv-daily-btn { background: linear-gradient(135deg,#7c3aed,#06b6d4); border:none; color:#fff; font-size:12px; font-weight:700; padding:8px 18px; border-radius:8px; cursor:pointer; transition:opacity .15s; font-family:inherit; }
+    .pv-daily-btn:hover { opacity:.88; }
+    .pv-daily-btn:disabled { opacity:.45; cursor:default; }
+    .pv-section-title { font-size:11px; font-weight:700; color:rgba(255,255,255,.35); text-transform:uppercase; letter-spacing:.08em; }
+    .pv-power-chip { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; background:rgba(124,58,237,.12); border:1px solid rgba(124,58,237,.22); border-radius:20px; font-size:12px; color:#c4b5fd; }
+    .pv-power-chip .pv-pc-icon { font-size:14px; }
+
+    /* ── Settings ── */
+    .settings-card {
+      background: rgba(15,15,30,.9); border: 1px solid rgba(124,58,237,.18); border-radius: 14px;
+      padding: 24px; margin-bottom: 16px; animation: fadeUp .4s ease both;
+    }
+    .settings-card:nth-child(2) { animation-delay: .08s; }
+    .settings-card-title { font-size: 13px; font-weight: 700; margin-bottom: 14px; color: var(--accent2); }
+    .settings-row { display: flex; gap: 10px; align-items: center; }
+    .settings-row .spa-input { flex: 1; }
+    .settings-col { display: flex; flex-direction: column; gap: 10px; max-width: 360px; }
+    .settings-msg { font-size: 12px; margin-top: 8px; }
+    .settings-msg.ok { color: #10b981; }
+    .settings-msg.err { color: #f87171; }
+
+    /* ── Auth pages (login / register) ── */
+    #view-login, #view-register {
+      display: none;
+      min-height: 100vh;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      position: relative;
+      z-index: 1;
+    }
+    .auth-card {
+      background: rgba(15,15,30,.95);
+      border: 1px solid rgba(124,58,237,.3);
+      border-radius: 18px;
+      padding: 44px 40px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.5), 0 0 0 1px rgba(124,58,237,.1);
+      animation: fadeUp .5s ease both;
+      position: relative;
+      overflow: hidden;
+    }
+    .auth-card::before {
+      content: '';
+      position: absolute;
+      top: -1px; left: -1px; right: -1px;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent), var(--cyan), var(--accent));
+      background-size: 200% auto;
+      animation: shimmer 2.5s linear infinite;
+      border-radius: 18px 18px 0 0;
+    }
+    .auth-logo {
+      text-align: center;
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: .08em;
+      margin-bottom: 8px;
+      background: linear-gradient(135deg, var(--accent2), var(--cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .auth-subtitle {
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 28px;
+    }
+    .auth-field {
+      margin-bottom: 14px;
+      position: relative;
+    }
+    .auth-field input {
+      width: 100%;
+      padding: 12px 16px;
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(124,58,237,.2);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      transition: border-color .2s, box-shadow .2s, background .2s;
+      font-family: inherit;
+    }
+    .auth-field input:focus {
+      border-color: var(--accent);
+      background: rgba(124,58,237,.08);
+      box-shadow: 0 0 0 3px rgba(124,58,237,.15);
+    }
+    .auth-field input::placeholder { color: rgba(148,163,184,.5); }
+    .auth-submit {
+      width: 100%;
+      padding: 13px;
+      background: linear-gradient(135deg, #7c3aed, #6d28d9);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 6px;
+      box-shadow: 0 4px 20px rgba(124,58,237,.4);
+      transition: transform .15s, box-shadow .15s, opacity .15s;
+      font-family: inherit;
+    }
+    .auth-submit:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(124,58,237,.55); }
+    .auth-submit:active { transform: translateY(0); }
+    .auth-submit:disabled { opacity: .6; cursor: default; transform: none; }
+    .auth-error {
+      background: rgba(239,68,68,.12);
+      border: 1px solid rgba(239,68,68,.3);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+      color: #fca5a5;
+      margin-bottom: 14px;
+      animation: fadeUp .3s ease;
+    }
+    .auth-link {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 18px;
+    }
+    .auth-link a { color: var(--accent2); text-decoration: none; }
+    .auth-link a:hover { text-decoration: underline; }
+    .auth-divider {
+      text-align: center;
+      color: rgba(148,163,184,.3);
+      font-size: 11px;
+      margin: 16px 0;
+      position: relative;
+    }
+    .auth-divider::before, .auth-divider::after {
+      content: ''; position: absolute; top: 50%;
+      width: 38%; height: 1px; background: rgba(124,58,237,.2);
+    }
+    .auth-divider::before { left: 0; }
+    .auth-divider::after  { right: 0; }
+
+    /* ── Footer ── */
+    .site-footer {
+      border-top: 1px solid var(--border);
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .site-footer .footer-logo {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: .1em;
+      background: linear-gradient(135deg, var(--accent2), var(--cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .site-footer p { font-size: 11px; color: var(--muted); }
+    .footer-links { display: flex; gap: 16px; }
+    .footer-links a { font-size: 12px; color: var(--muted); text-decoration: none; }
+    .footer-links a:hover { color: var(--accent2); }
+  /* Embedded in an iframe (featured chat preview): chrome-less, chat fills frame */
+body.embedded #site-nav, body.embedded footer { display: none !important; }
+body.embedded { padding-top: 0 !important; }
+body.embedded #chat-wrap { padding: 6px; }
+body.embedded #chat-room-header { width: 100%; padding: 0 4px 6px; }
+body.embedded #chat-room-header .room-back { display: none; }
+body.embedded #chat-box { width: 100%; height: calc(100vh - 44px); border-radius: 6px; }
+</style>
+</head>
+<body>
+
+<!-- Floating ambient orbs -->
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+
+<!-- ════════════ GAME LOADING OVERLAY ════════════ -->
+<div id="load-overlay">
+  <div class="load-bg"></div>
+  <div class="load-grid"></div>
+  <div class="load-logo">PHAZE</div>
+  <div class="load-room-name" id="load-room-label">Initializing...</div>
+  <div class="load-bar-wrap">
+    <div class="load-pct" id="load-pct">0%</div>
+    <div class="load-bar-track">
+      <div class="load-bar-fill" id="load-bar"></div>
+    </div>
+  </div>
+  <div class="load-status" id="load-status">Establishing connection…</div>
+  <div class="load-steps" id="load-steps">
+    <div class="load-step active" data-i="0"></div>
+    <div class="load-step" data-i="1"></div>
+    <div class="load-step" data-i="2"></div>
+    <div class="load-step" data-i="3"></div>
+    <div class="load-step" data-i="4"></div>
+  </div>
+</div>
+
+<!-- ════════════ TOP NAV ════════════ -->
+<nav id="site-nav">
+  <a class="nav-logo" href="/" id="nav-logo-link">PHAZE</a>
+
+  <div class="nav-links" id="nav-links">
+    <a href="/" data-view="landing" class="active" id="nav-rooms">Home</a>
+    <a href="/rooms" data-view="rooms">Rooms</a>
+    <a href="/store" data-view="store">Store</a>
+    <a href="/trade" data-view="market">Trade</a>
+    <a href="/5050" data-view="fifty">50/50</a>
+    <a href="/getphaze" data-view="getphaze">Get Phaze</a>
+    <a href="/wiki" data-view="wiki">Wiki</a>
+    <a href="/help" data-view="help">Help</a>
+  </div>
+
+  <div class="nav-right">
+    <div id="nav-conn-dot"></div>
+
+    <!-- Logged-in user widget (hidden until /api/me resolves) -->
+    <div id="nav-user-wrap" style="display:none">
+      <img id="nav-user-av" src="/web_gear/av/1.png" alt="">
+      <span id="nav-user-nick"></span>
+      <span id="nav-user-caret">▼</span>
+      <div id="nav-dropdown">
+        <a class="nav-dd-item" data-view="profile" href="/profile"><span class="nav-dd-icon">👤</span>Profile</a>
+        <a class="nav-dd-item" data-view="settings" href="/settings"><span class="nav-dd-icon">⚙️</span>Settings</a>
+        <a class="nav-dd-item" data-view="transfer" href="/transfer"><span class="nav-dd-icon">💸</span>Transfer</a>
+        <a class="nav-dd-item" data-view="gifts" href="/gifts"><span class="nav-dd-icon">🎁</span>Gifts</a>
+        <div class="nav-dd-sep"></div>
+        <a class="nav-dd-item danger" href="#" id="nav-logout-btn"><span class="nav-dd-icon">🚪</span>Logout</a>
+      </div>
+    </div>
+
+    <!-- Guest buttons (hidden once logged in) -->
+    <a href="/login" class="nav-btn nav-btn-ghost" id="nav-login-btn" data-view="login">Sign In</a>
+    <a href="/register" class="nav-btn nav-btn-solid" id="nav-register-btn" data-view="register">Join Free</a>
+
+    <button id="nav-burger" aria-label="Menu">☰</button>
+  </div>
+</nav>
+
+<!-- ════════════ LANDING PAGE ════════════ -->
+<div id="landing">
+
+  <!-- Slim welcome bar -->
+  <div class="welcome-bar">
+    <div class="welcome-bar-text">Welcome to <strong>PHAZE</strong> — find a room below or jump straight in</div>
+    <div class="welcome-join">
+      <input id="hero-room-input" type="text" placeholder="Room name or ID…" autocomplete="off">
+      <button id="hero-join-btn">Join →</button>
+    </div>
+    <a href="/register" class="btn-primary">Create Account</a>
+  </div>
+
+  <!-- Featured chat embed -->
+  <div id="featured-section" style="display:none">
+    <div id="featured-header">
+      <div id="featured-title-wrap">
+        <span id="featured-live-badge">● LIVE</span>
+        <span id="featured-room-name">Lobby</span>
+        <span id="featured-user-count"></span>
+      </div>
+      <span id="featured-topic"></span>
+    </div>
+    <div id="featured-chat-area"></div>
+  </div>
+
+  <!-- Main grid -->
+  <div class="main-grid" id="rooms">
+
+    <!-- Left: room list -->
+    <div>
+      <div class="sec-header">
+        <span class="sec-title">🌐 Chat Worlds</span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="sec-link" id="create-room-btn" style="background:rgba(124,58,237,.15);border:1px solid rgba(124,58,237,.3);color:#a78bfa;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit">+ Create</button>
+          <span class="sec-link" id="rooms-refresh-btn">↻ Refresh</span>
+        </div>
+      </div>
+      <div class="rooms-search">
+        <input id="rooms-search" type="text" placeholder="Search rooms…" autocomplete="off">
+      </div>
+      <div class="rooms-grid" id="rooms-grid">
+        <!-- skeleton thumbnails -->
+        <div class="room-card room-card-skel"><div class="room-card-thumb" style="background:#1a0a35"></div><div class="room-card-body"><div class="skel-line" style="height:13px;width:60%;margin-bottom:6px"></div><div class="skel-line" style="height:11px;width:85%"></div></div></div>
+        <div class="room-card room-card-skel"><div class="room-card-thumb" style="background:#0a1535"></div><div class="room-card-body"><div class="skel-line" style="height:13px;width:50%;margin-bottom:6px"></div><div class="skel-line" style="height:11px;width:75%"></div></div></div>
+        <div class="room-card room-card-skel"><div class="room-card-thumb" style="background:#150a30"></div><div class="room-card-body"><div class="skel-line" style="height:13px;width:55%;margin-bottom:6px"></div><div class="skel-line" style="height:11px;width:90%"></div></div></div>
+      </div>
+    </div>
+
+    <!-- Right: What's New + Online -->
+    <div class="whats-new-col">
+
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-head-icon">📡</span>
+          Server Status
+        </div>
+        <div class="panel-body">
+          <div class="online-badge">
+            <div class="online-badge-left">
+              <div class="online-badge-dot"></div>
+              Online now
+            </div>
+            <div class="online-badge-num" id="sidebar-online">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-head-icon">🆕</span>
+          What's New
+        </div>
+        <div class="panel-body" id="whats-new-body">
+          <div class="news-item">
+            <span class="news-tag news-tag-new">New</span>
+            <div class="news-title">HTML5 Chat is live</div>
+            <div class="news-date">June 2026</div>
+          </div>
+          <div class="news-divider"></div>
+          <div class="news-item">
+            <span class="news-tag news-tag-update">Update</span>
+            <div class="news-title">Node.js backend — no more PHP</div>
+            <div class="news-date">June 2026</div>
+          </div>
+          <div class="news-divider"></div>
+          <div class="news-item">
+            <span class="news-tag news-tag-update">Update</span>
+            <div class="news-title">EditChat panel with Pickr colors</div>
+            <div class="news-date">June 2026</div>
+          </div>
+          <div class="news-divider"></div>
+          <div class="news-item">
+            <span class="news-tag news-tag-fix">Fix</span>
+            <div class="news-title">PhazeAvatar syntax fix</div>
+            <div class="news-date">June 2026</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div>
+      <div class="footer-logo">PHAZE</div>
+      <p>Real-time chat powered by FRIDAY AI</p>
+    </div>
+    <div class="footer-links">
+      <a href="/terms">Terms</a>
+      <a href="/help">Help</a>
+      <a href="/store">Store</a>
+    </div>
+  </footer>
+
+</div><!-- /#landing -->
+
+<!-- ════════════ LOGIN PAGE ════════════ -->
+<div id="view-login">
+  <div class="auth-card">
+    <div class="auth-logo">PHAZE</div>
+    <div class="auth-subtitle">Welcome back — sign in to continue</div>
+    <div id="login-error" class="auth-error" style="display:none"></div>
+    <div class="auth-field">
+      <input type="text" id="login-username" placeholder="Username" autocomplete="username" required>
+    </div>
+    <div class="auth-field">
+      <input type="password" id="login-password" placeholder="Password" autocomplete="current-password" required>
+    </div>
+    <button class="auth-submit" id="login-btn">Sign In</button>
+    <div class="auth-divider">or</div>
+    <div class="auth-link">No account? <a href="/register" id="go-register">Register free</a></div>
+  </div>
+</div>
+
+<!-- ════════════ REGISTER PAGE ════════════ -->
+<div id="view-register">
+  <div class="auth-card">
+    <div class="auth-logo">PHAZE</div>
+    <div class="auth-subtitle">Create your account — it's free</div>
+    <div id="register-error" class="auth-error" style="display:none"></div>
+    <div class="auth-field">
+      <input type="text" id="reg-username" placeholder="Username (3-20 chars)" autocomplete="username" required>
+    </div>
+    <div class="auth-field">
+      <input type="text" id="reg-nickname" placeholder="Display name (optional)">
+    </div>
+    <div class="auth-field">
+      <input type="email" id="reg-email" placeholder="Email" required>
+    </div>
+    <div class="auth-field">
+      <input type="password" id="reg-password" placeholder="Password (6+ chars)" autocomplete="new-password" required>
+    </div>
+    <div class="auth-field">
+      <input type="password" id="reg-confirm" placeholder="Confirm password" autocomplete="new-password" required>
+    </div>
+    <button class="auth-submit" id="register-btn">Create Account</button>
+    <div class="auth-divider">or</div>
+    <div class="auth-link">Already have an account? <a href="/login" id="go-login">Sign In</a></div>
+  </div>
+</div>
+
+<!-- ════════════ STORE PAGE ════════════ -->
+<div id="view-store" style="display:none">
+  <div class="spa-wrap">
+    <div class="spa-header">
+      <div class="spa-header-icon">⬡</div>
+      <div>
+        <div class="spa-title">Power Store</div>
+        <div class="spa-sub">Unlock effects, smileys, and more with Phaze</div>
+      </div>
+      <div class="spa-bal" id="store-bal-badge" style="display:none">
+        <span class="spa-bal-icon">⬡</span>
+        <span id="store-bal-num">0</span> Phaze
+        <a href="/getphaze" data-view="getphaze" class="spa-bal-get">Get More</a>
+      </div>
+    </div>
+    <div id="store-grid-wrap">
+      <div class="store-loading">Loading powers…</div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ GET PHAZE PAGE ════════════ -->
+<div id="view-getphaze" style="display:none">
+  <div class="spa-wrap">
+    <div class="spa-hero gp-hero">
+      <div class="gp-hero-title">Get <span class="grad-text">Phaze</span></div>
+      <div class="gp-hero-sub">Power up your chat — Phaze is the currency for unlocking powers, effects, and smiley packs.</div>
+      <div class="spa-bal" id="gp-bal-badge" style="display:none">
+        <span class="spa-bal-icon">⬡</span>
+        <span id="gp-bal-num">0</span> Phaze balance
+      </div>
+    </div>
+    <div class="gp-pkgs" id="gp-pkgs">
+      <!-- injected by JS -->
+    </div>
+    <div class="gp-earn">
+      <div class="gp-earn-title">🎁 Earn Phaze Free</div>
+      <div class="gp-earn-grid">
+        <div class="gp-earn-item"><div class="gp-earn-ic">👋</div><div class="gp-earn-info"><div class="gp-earn-name">Create Account</div><div class="gp-earn-sub">Welcome bonus</div></div><div class="gp-earn-amt">+100</div></div>
+        <div class="gp-earn-item"><div class="gp-earn-ic">💬</div><div class="gp-earn-info"><div class="gp-earn-name">Daily Chat</div><div class="gp-earn-sub">10+ min/day</div></div><div class="gp-earn-amt">+5/day</div></div>
+        <div class="gp-earn-item"><div class="gp-earn-ic">🏆</div><div class="gp-earn-info"><div class="gp-earn-name">Invite Friends</div><div class="gp-earn-sub">Per signup</div></div><div class="gp-earn-amt">+50</div></div>
+        <div class="gp-earn-item"><div class="gp-earn-ic">🎉</div><div class="gp-earn-info"><div class="gp-earn-name">Events</div><div class="gp-earn-sub">Community events</div></div><div class="gp-earn-amt">Varies</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ PROFILE PAGE ════════════ -->
+<div id="view-profile" style="display:none">
+  <div class="spa-wrap">
+    <div id="profile-loading" class="spa-loading">Loading profile…</div>
+    <div id="profile-content" style="display:none">
+      <div class="profile-card-spa">
+        <div class="profile-av-wrap">
+          <img id="pv-av" src="/web_gear/av/1.png" alt="">
+        </div>
+        <div class="profile-info-spa">
+          <div class="pv-nick" id="pv-nick"></div>
+          <div class="pv-handle" id="pv-handle"></div>
+          <div class="pv-rank-badge" id="pv-rank"></div>
+          <div class="pv-stats">
+            <div class="pv-stat"><div class="pv-stat-val" id="pv-xats">0</div><div class="pv-stat-lbl">Phaze</div></div>
+            <div class="pv-stat"><div class="pv-stat-val" id="pv-days">0</div><div class="pv-stat-lbl">Days</div></div>
+            <div class="pv-stat"><div class="pv-stat-val" id="pv-powers-count">0</div><div class="pv-stat-lbl">Powers</div></div>
+          </div>
+          <!-- Daily reward (own profile only) -->
+          <div id="pv-daily-wrap" style="display:none;margin-top:10px">
+            <button id="pv-daily-btn" class="pv-daily-btn">🎁 Claim Daily Reward</button>
+            <div id="pv-daily-msg" style="font-size:11px;color:#a78bfa;margin-top:4px;text-align:center"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Powers owned -->
+      <div id="pv-powers-section" style="display:none;margin-top:16px">
+        <div class="pv-section-title">Powers</div>
+        <div id="pv-powers-grid" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>
+      </div>
+
+      <!-- Recent activity (own profile) -->
+      <div id="pv-activity-section" style="display:none;margin-top:16px">
+        <div class="pv-section-title">Recent Activity</div>
+        <div id="pv-activity-list" style="margin-top:8px"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ SETTINGS PAGE ════════════ -->
+<div id="view-settings" style="display:none">
+  <div class="spa-wrap">
+    <div class="spa-header">
+      <div class="spa-header-icon">⚙️</div>
+      <div><div class="spa-title">Settings</div><div class="spa-sub">Manage your account</div></div>
+    </div>
+    <div id="settings-content">
+      <!-- Avatar picker -->
+      <div class="settings-card">
+        <div class="settings-card-title">Avatar</div>
+        <div style="display:flex;align-items:center;gap:18px;margin-bottom:14px">
+          <img id="set-av-preview" src="/web_gear/av/1.png" style="width:64px;height:64px;border-radius:50%;border:3px solid rgba(124,58,237,.5)" alt="">
+          <div>
+            <div style="font-size:13px;color:#e2d9f3;margin-bottom:6px">Avatar #<span id="set-av-num">1</span></div>
+            <button class="spa-btn" id="set-av-open-btn">Browse Avatars</button>
+          </div>
+        </div>
+        <div id="set-av-msg" class="settings-msg"></div>
+      </div>
+      <!-- Avatar picker modal (inline) -->
+      <div id="av-picker-wrap" style="display:none">
+        <div class="settings-card" style="padding:16px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+            <div style="font-size:13px;font-weight:700;color:#e2d9f3">Pick an Avatar</div>
+            <button class="adm-btn-ghost" id="av-picker-close" style="padding:4px 10px;font-size:11px">✕ Close</button>
+          </div>
+          <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+            <input id="av-search" type="number" min="1" max="1759" placeholder="Jump to #…" style="width:110px;padding:7px 10px;background:rgba(255,255,255,.05);border:1px solid rgba(124,58,237,.25);border-radius:7px;color:#e2d9f3;font-size:13px;outline:none;font-family:inherit">
+            <button class="adm-btn-primary" id="av-search-go" style="padding:7px 14px">Go</button>
+            <button class="adm-btn-ghost" id="av-rand-btn" style="padding:7px 14px">🎲 Random</button>
+          </div>
+          <div id="av-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;max-height:320px;overflow-y:auto;padding-right:4px"></div>
+          <div style="display:flex;justify-content:space-between;margin-top:12px;align-items:center">
+            <div style="display:flex;gap:6px">
+              <button class="adm-btn-ghost" id="av-prev-page" style="padding:6px 12px">◀</button>
+              <span id="av-page-label" style="font-size:12px;color:rgba(255,255,255,.4);align-self:center"></span>
+              <button class="adm-btn-ghost" id="av-next-page" style="padding:6px 12px">▶</button>
+            </div>
+            <button class="adm-btn-primary" id="av-save-btn" disabled style="padding:8px 20px">Save Avatar</button>
+          </div>
+        </div>
+      </div>
+      <div class="settings-card">
+        <div class="settings-card-title">Display Name</div>
+        <div class="settings-row">
+          <input type="text" id="set-nickname" class="spa-input" placeholder="Display name">
+          <button class="spa-btn" id="set-nick-btn">Save</button>
+        </div>
+        <div id="set-nick-msg" class="settings-msg"></div>
+      </div>
+      <div class="settings-card">
+        <div class="settings-card-title">Change Password</div>
+        <div class="settings-col">
+          <input type="password" id="set-oldpass" class="spa-input" placeholder="Current password">
+          <input type="password" id="set-newpass" class="spa-input" placeholder="New password (6+ chars)">
+          <button class="spa-btn" id="set-pass-btn">Update Password</button>
+        </div>
+        <div id="set-pass-msg" class="settings-msg"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ ROOMS SEARCH PAGE ════════════ -->
+<div id="view-rooms" style="display:none; flex-direction:column; max-width:960px; margin:0 auto; width:100%; padding:24px 20px; gap:18px">
+
+  <!-- Header -->
+  <div style="animation:fadeUp .4s ease both">
+    <div style="font-size:26px;font-weight:900;color:#e2d9f3;margin-bottom:4px">🌐 Chat Worlds</div>
+    <div style="color:rgba(255,255,255,.4);font-size:13px">Find a room and jump in</div>
+  </div>
+
+  <!-- Search + sort bar -->
+  <div id="rs-bar" style="display:flex;gap:10px;flex-wrap:wrap;animation:fadeUp .35s ease .06s both">
+    <div style="flex:1;min-width:200px;position:relative">
+      <input id="rs-input" type="text" placeholder="Search rooms…" autocomplete="off"
+        style="width:100%;padding:10px 36px 10px 14px;background:rgba(255,255,255,.05);border:1px solid rgba(124,58,237,.25);border-radius:10px;color:#e2d9f3;font-size:14px;outline:none;font-family:inherit;box-sizing:border-box">
+      <span style="position:absolute;right:12px;top:50%;transform:translateY(-50%);color:rgba(255,255,255,.3);pointer-events:none">⌕</span>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center">
+      <button class="rs-sort active" data-sort="popular">🔥 Popular</button>
+      <button class="rs-sort" data-sort="az">A–Z</button>
+      <button class="rs-sort" data-sort="new">New</button>
+      <button class="rs-sort" id="rs-promote-btn" style="background:linear-gradient(135deg,#f59e0b,#f97316);color:#1a1000;font-weight:800;border:none">📣 Promote</button>
+    </div>
+  </div>
+
+  <!-- Promote form (collapsed until 📣 clicked) -->
+  <div id="rs-promote-form" style="display:none;background:rgba(14,14,28,.9);border:1px solid rgba(245,158,11,.3);border-radius:12px;padding:16px 18px;gap:10px;flex-wrap:wrap;align-items:center">
+    <input id="pr-room" type="text" placeholder="Room name" style="flex:1;min-width:140px;padding:9px 12px;background:rgba(255,255,255,.05);border:1px solid rgba(124,58,237,.25);border-radius:8px;color:#e2d9f3;font-size:13px;outline:none;font-family:inherit">
+    <input id="pr-hours" type="number" min="1" max="168" value="24" style="width:90px;padding:9px 12px;background:rgba(255,255,255,.05);border:1px solid rgba(124,58,237,.25);border-radius:8px;color:#e2d9f3;font-size:13px;outline:none;font-family:inherit">
+    <span style="font-size:12px;color:rgba(255,255,255,.4)">hours · <span id="pr-price" style="color:#fbbf24;font-weight:700">2400</span> ⬡</span>
+    <button class="adm-btn-primary" id="pr-go">Promote</button>
+    <div id="pr-msg" style="width:100%;font-size:12px;min-height:14px"></div>
+  </div>
+
+  <!-- Stats row -->
+  <div id="rs-stats" style="font-size:12px;color:rgba(255,255,255,.3);animation:fadeUp .35s ease .1s both"></div>
+
+  <!-- Results grid -->
+  <div id="rs-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;animation:fadeUp .35s ease .12s both"></div>
+
+  <!-- Empty state -->
+  <div id="rs-empty" style="display:none;text-align:center;padding:60px 0;color:rgba(255,255,255,.25);font-size:14px">
+    No rooms found matching "<span id="rs-empty-q"></span>"
+  </div>
+</div>
+
+<!-- ════════════ TRANSFER PAGE ════════════ -->
+<div id="view-transfer" style="display:none; flex-direction:column; max-width:520px; margin:0 auto; width:100%; padding:24px 20px; gap:18px">
+  <div style="animation:fadeUp .4s ease both">
+    <div style="font-size:26px;font-weight:900;color:#e2d9f3;margin-bottom:4px">💸 Send Phaze</div>
+    <div style="color:rgba(255,255,255,.4);font-size:13px">Send Phaze currency to another user</div>
+  </div>
+
+  <!-- Balance card -->
+  <div id="tr-balance-card" style="background:rgba(124,58,237,.1);border:1px solid rgba(124,58,237,.25);border-radius:12px;padding:16px 20px;display:flex;align-items:center;gap:14px;animation:fadeUp .35s ease .06s both">
+    <span style="font-size:28px">⬡</span>
+    <div>
+      <div style="font-size:11px;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:.07em;margin-bottom:2px">Your Balance</div>
+      <div id="tr-balance" style="font-size:22px;font-weight:900;color:#c4b5fd">—</div>
+    </div>
+  </div>
+
+  <!-- Form card -->
+  <div style="background:rgba(14,14,28,.9);border:1px solid rgba(124,58,237,.18);border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:16px;animation:fadeUp .35s ease .1s both">
+    <!-- Recipient lookup -->
+    <div class="adm-field">
+      <label>Recipient username or ID</label>
+      <div style="display:flex;gap:8px">
+        <input id="tr-recipient" type="text" placeholder="e.g. Jack or 42" autocomplete="off" style="flex:1">
+        <button class="adm-btn-primary" id="tr-lookup-btn" style="flex-shrink:0">Look up</button>
+      </div>
+    </div>
+
+    <!-- Recipient preview -->
+    <div id="tr-user-preview" style="display:none;background:rgba(124,58,237,.08);border:1px solid rgba(124,58,237,.2);border-radius:10px;padding:12px 14px;display:flex;align-items:center;gap:12px">
+      <img id="tr-user-av" src="/web_gear/av/1.png" style="width:38px;height:38px;border-radius:50%;border:2px solid rgba(124,58,237,.4)" alt="">
+      <div>
+        <div id="tr-user-name" style="font-size:13px;font-weight:700;color:#e2d9f3"></div>
+        <div id="tr-user-sub"  style="font-size:11px;color:rgba(255,255,255,.4)"></div>
+      </div>
+    </div>
+
+    <!-- Amount -->
+    <div class="adm-field">
+      <label>Amount <span style="color:rgba(255,255,255,.3);font-weight:400">(min 1)</span></label>
+      <input id="tr-amount" type="number" min="1" placeholder="0" autocomplete="off">
+    </div>
+
+    <!-- Note -->
+    <div class="adm-field">
+      <label>Note <span style="color:rgba(255,255,255,.3);font-weight:400">(optional)</span></label>
+      <input id="tr-note" type="text" maxlength="80" placeholder="Optional message…" autocomplete="off">
+    </div>
+
+    <button class="adm-btn-primary" id="tr-send-btn" style="padding:11px;font-size:14px" disabled>Send Phaze</button>
+    <div id="tr-msg" style="font-size:12px;text-align:center;min-height:16px"></div>
+  </div>
+
+  <!-- Recent sent -->
+  <div style="animation:fadeUp .35s ease .15s both">
+    <div style="font-size:12px;font-weight:700;color:rgba(255,255,255,.35);text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px">Recent Transfers</div>
+    <div id="tr-history"></div>
+  </div>
+</div>
+
+<!-- ════════════ GIFTS PAGE ════════════ -->
+<div id="view-gifts" style="display:none; flex-direction:column; max-width:620px; margin:0 auto; width:100%; padding:24px 20px; gap:18px">
+  <div style="animation:fadeUp .4s ease both">
+    <div style="font-size:26px;font-weight:900;color:#e2d9f3;margin-bottom:4px">🎁 Send a Gift</div>
+    <div style="color:rgba(255,255,255,.4);font-size:13px">Gift a power from your collection to a friend</div>
+  </div>
+
+  <!-- Recipient row -->
+  <div style="background:rgba(14,14,28,.9);border:1px solid rgba(124,58,237,.18);border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:14px;animation:fadeUp .35s ease .06s both">
+    <div class="adm-field">
+      <label>Recipient</label>
+      <div style="display:flex;gap:8px">
+        <input id="gi-recipient" type="text" placeholder="Username or ID" autocomplete="off" style="flex:1">
+        <button class="adm-btn-primary" id="gi-lookup-btn" style="flex-shrink:0">Look up</button>
+      </div>
+    </div>
+    <div id="gi-user-preview" style="display:none;background:rgba(124,58,237,.08);border:1px solid rgba(124,58,237,.2);border-radius:10px;padding:10px 14px;align-items:center;gap:12px">
+      <img id="gi-user-av" src="/web_gear/av/1.png" style="width:34px;height:34px;border-radius:50%;border:2px solid rgba(124,58,237,.4)" alt="">
+      <div>
+        <div id="gi-user-name" style="font-size:13px;font-weight:700;color:#e2d9f3"></div>
+        <div id="gi-user-sub"  style="font-size:11px;color:rgba(255,255,255,.4)"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- My powers -->
+  <div style="animation:fadeUp .35s ease .1s both">
+    <div style="font-size:12px;font-weight:700;color:rgba(255,255,255,.35);text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px">Your Powers — select one to gift</div>
+    <div id="gi-powers-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px"></div>
+  </div>
+
+  <button class="adm-btn-primary" id="gi-send-btn" style="padding:11px;font-size:14px" disabled>Send Gift</button>
+  <div id="gi-msg" style="font-size:12px;text-align:center;min-height:16px"></div>
+</div>
+
+<!-- ════════════ TRADE MARKET PAGE ════════════ -->
+<div id="view-market" style="display:none; flex-direction:column; max-width:860px; margin:0 auto; width:100%; padding:24px 20px; gap:18px">
+  <div style="animation:fadeUp .4s ease both">
+    <div style="font-size:26px;font-weight:900;color:#e2d9f3;margin-bottom:4px">⚖️ Trade Market</div>
+    <div style="color:rgba(255,255,255,.4);font-size:13px">Buy and sell powers with other players. A 5% market fee is burned on each sale.</div>
+  </div>
+
+  <!-- Sell form -->
+  <div style="background:rgba(14,14,28,.9);border:1px solid rgba(124,58,237,.18);border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:12px;animation:fadeUp .35s ease .06s both">
+    <div style="font-size:12px;font-weight:700;color:rgba(255,255,255,.35);text-transform:uppercase;letter-spacing:.07em">Sell a power</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <select id="mk-power-sel" class="adm-field" style="flex:1;min-width:160px;padding:9px 12px;background:rgba(255,255,255,.05);border:1px solid rgba(124,58,237,.25);border-radius:8px;color:#e2d9f3;font-size:13px;outline:none;font-family:inherit">
+        <option value="">— pick a power you own —</option>
+      </select>
+      <input id="mk-price" type="number" min="1" max="1000000" placeholder="Price" style="width:120px;padding:9px 12px;background:rgba(255,255,255,.05);border:1px solid rgba(124,58,237,.25);border-radius:8px;color:#e2d9f3;font-size:13px;outline:none;font-family:inherit">
+      <button class="adm-btn-primary" id="mk-list-btn">List for sale</button>
+    </div>
+    <div id="mk-sell-msg" style="font-size:12px;min-height:14px"></div>
+    <div id="mk-mine" style="display:flex;flex-direction:column;gap:6px"></div>
+  </div>
+
+  <!-- Listings -->
+  <div style="animation:fadeUp .35s ease .1s both">
+    <div style="font-size:12px;font-weight:700;color:rgba(255,255,255,.35);text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px">Listings</div>
+    <div id="mk-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px"></div>
+    <div id="mk-empty" style="display:none;text-align:center;padding:40px 0;color:rgba(255,255,255,.25);font-size:14px">No powers listed right now — be the first to sell one.</div>
+  </div>
+  <div id="mk-msg" style="font-size:12px;text-align:center;min-height:16px"></div>
+</div>
+
+<!-- ════════════ 50/50 GAME PAGE ════════════ -->
+<div id="view-fifty" style="display:none; flex-direction:column; max-width:680px; margin:0 auto; width:100%; padding:24px 20px; gap:18px">
+  <div style="animation:fadeUp .4s ease both">
+    <div style="font-size:26px;font-weight:900;color:#e2d9f3;margin-bottom:4px">🎲 50/50</div>
+    <div style="color:rgba(255,255,255,.4);font-size:13px">Two players, same stake, coin flip — winner takes the pot. Min bet 100.</div>
+  </div>
+
+  <div style="background:rgba(124,58,237,.1);border:1px solid rgba(124,58,237,.25);border-radius:12px;padding:14px 20px;display:flex;align-items:center;gap:14px;animation:fadeUp .35s ease .05s both">
+    <span style="font-size:24px">⬡</span>
+    <div>
+      <div style="font-size:11px;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:.07em">Balance</div>
+      <div id="ff-balance" style="font-size:20px;font-weight:900;color:#c4b5fd">—</div>
+    </div>
+    <div style="margin-left:auto;display:flex;gap:8px">
+      <input id="ff-amount" type="number" min="100" placeholder="Bet amount" style="width:130px;padding:9px 12px;background:rgba(255,255,255,.05);border:1px solid rgba(124,58,237,.25);border-radius:8px;color:#e2d9f3;font-size:13px;outline:none;font-family:inherit">
+      <button class="adm-btn-primary" id="ff-bet-btn">Place Bet</button>
+    </div>
+  </div>
+  <div id="ff-msg" style="font-size:13px;text-align:center;min-height:18px;font-weight:700"></div>
+
+  <div style="animation:fadeUp .35s ease .1s both">
+    <div style="font-size:12px;font-weight:700;color:rgba(255,255,255,.35);text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px">Open Bets</div>
+    <div id="ff-open" style="display:flex;flex-direction:column;gap:8px"></div>
+  </div>
+
+  <div style="animation:fadeUp .35s ease .14s both">
+    <div style="font-size:12px;font-weight:700;color:rgba(255,255,255,.35);text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px">Your Recent Games</div>
+    <div id="ff-recent" style="display:flex;flex-direction:column;gap:6px"></div>
+  </div>
+</div>
+
+<!-- ════════════ WIKI PAGE ════════════ -->
+<div id="view-wiki" style="display:none; flex-direction:column; max-width:900px; margin:0 auto; width:100%; padding:24px 20px; gap:20px">
+  <div style="animation:fadeUp .4s ease both">
+    <div style="font-size:28px;font-weight:900;color:#e2d9f3;margin-bottom:6px">📖 PHAZE Wiki</div>
+    <div style="color:rgba(255,255,255,.45);font-size:14px">Everything you need to know about PHAZE — guides, powers, protocol, and more.</div>
+  </div>
+  <div id="wiki-search-wrap" style="animation:fadeUp .4s ease .08s both">
+    <input id="wiki-search" type="text" placeholder="Search the wiki…" autocomplete="off"
+      style="width:100%;padding:10px 14px;background:rgba(255,255,255,.05);border:1px solid rgba(124,58,237,.25);border-radius:8px;color:#e2d9f3;font-size:14px;outline:none;font-family:inherit">
+  </div>
+  <div id="wiki-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;animation:fadeUp .4s ease .14s both"></div>
+</div>
+
+<!-- ════════════ HELP PAGE ════════════ -->
+<div id="view-help" style="display:none; flex-direction:column; max-width:760px; margin:0 auto; width:100%; padding:24px 20px; gap:16px">
+  <div style="animation:fadeUp .4s ease both">
+    <div style="font-size:28px;font-weight:900;color:#e2d9f3;margin-bottom:6px">❓ Help Center</div>
+    <div style="color:rgba(255,255,255,.45);font-size:14px">Quick answers to common questions.</div>
+  </div>
+  <div id="help-content" style="animation:fadeUp .4s ease .08s both"></div>
+</div>
+
+<!-- ════════════ ADMIN PAGE ════════════ -->
+<div id="view-admin" style="display:none; flex-direction:column; max-width:1000px; margin:0 auto; width:100%; padding:24px 20px; gap:20px">
+  <div style="animation:fadeUp .4s ease both">
+    <div style="font-size:28px;font-weight:900;color:#f59e0b;margin-bottom:4px">⚙️ Admin Panel</div>
+    <div style="color:rgba(255,255,255,.45);font-size:13px">Platform management — rooms, users, economy</div>
+  </div>
+
+  <!-- Tabs -->
+  <div id="admin-tabs" style="display:flex;gap:6px;border-bottom:1px solid rgba(124,58,237,.18);padding-bottom:0">
+    <button class="adm-tab active" data-tab="rooms">Rooms</button>
+    <button class="adm-tab" data-tab="users">Users</button>
+    <button class="adm-tab" data-tab="economy">Economy</button>
+  </div>
+
+  <!-- Rooms tab -->
+  <div id="adm-tab-rooms" class="adm-panel">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <span style="font-size:14px;font-weight:700;color:#e2d9f3">All Rooms</span>
+      <button class="adm-btn-primary" id="adm-new-room-btn">+ New Room</button>
+    </div>
+    <div id="adm-rooms-list"></div>
+  </div>
+
+  <!-- Users tab -->
+  <div id="adm-tab-users" class="adm-panel" style="display:none">
+    <div style="display:flex;gap:10px;margin-bottom:14px">
+      <input id="adm-user-search" type="text" placeholder="Search username or ID…" autocomplete="off"
+        style="flex:1;padding:9px 12px;background:rgba(255,255,255,.05);border:1px solid rgba(124,58,237,.25);border-radius:8px;color:#e2d9f3;font-size:13px;outline:none;font-family:inherit">
+      <button class="adm-btn-primary" id="adm-user-search-btn">Search</button>
+    </div>
+    <div id="adm-users-list"></div>
+  </div>
+
+  <!-- Economy tab -->
+  <div id="adm-tab-economy" class="adm-panel" style="display:none">
+    <div style="font-size:13px;font-weight:700;color:#e2d9f3;margin-bottom:12px">Top Phaze Holders</div>
+    <div id="adm-economy-list"></div>
+    <div style="margin-top:20px">
+      <div style="font-size:13px;font-weight:700;color:#e2d9f3;margin-bottom:10px">Give / Take Phaze</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <input id="adm-give-uid" type="number" placeholder="User ID" style="width:110px;padding:8px 10px;background:rgba(255,255,255,.05);border:1px solid rgba(124,58,237,.25);border-radius:8px;color:#e2d9f3;font-size:13px;outline:none;font-family:inherit">
+        <input id="adm-give-amt" type="number" placeholder="Amount (neg to take)" style="flex:1;min-width:160px;padding:8px 10px;background:rgba(255,255,255,.05);border:1px solid rgba(124,58,237,.25);border-radius:8px;color:#e2d9f3;font-size:13px;outline:none;font-family:inherit">
+        <button class="adm-btn-primary" id="adm-give-btn">Apply</button>
+      </div>
+      <div id="adm-give-msg" style="font-size:12px;margin-top:8px;color:#a78bfa"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Create room modal -->
+<div id="create-room-modal" style="display:none;position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.72);align-items:center;justify-content:center">
+  <div style="background:#0f0f22;border:1px solid rgba(124,58,237,.35);border-radius:14px;padding:28px;width:min(420px,94vw);display:flex;flex-direction:column;gap:14px">
+    <div style="font-size:16px;font-weight:800;color:#e2d9f3">✨ Create a Room</div>
+    <div class="adm-field"><label>Room Name <span style="color:rgba(255,255,255,.3);font-weight:400">(required)</span></label><input id="cr-name" type="text" maxlength="32" placeholder="e.g. Gaming, Music…" autocomplete="off"></div>
+    <div class="adm-field"><label>Topic <span style="color:rgba(255,255,255,.3);font-weight:400">(optional)</span></label><input id="cr-topic" type="text" maxlength="120" placeholder="What's this room about?" autocomplete="off"></div>
+    <div class="adm-field"><label>Background <span style="color:rgba(255,255,255,.3);font-weight:400">(URL or #hex)</span></label><input id="cr-bg" type="text" placeholder="#7c3aed or https://…" autocomplete="off"></div>
+    <div style="display:flex;gap:10px;margin-top:4px">
+      <button class="adm-btn-primary" id="cr-submit-btn" style="flex:1">Create Room</button>
+      <button class="adm-btn-ghost" id="cr-cancel-btn" style="flex:1">Cancel</button>
+    </div>
+    <div id="cr-msg" style="font-size:12px;text-align:center;min-height:16px"></div>
+  </div>
+</div>
+
+<!-- Admin: new/edit room modal -->
+<div id="adm-room-modal" style="display:none;position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.7);align-items:center;justify-content:center">
+  <div style="background:#0f0f22;border:1px solid rgba(124,58,237,.35);border-radius:14px;padding:28px;width:min(460px,94vw);display:flex;flex-direction:column;gap:14px">
+    <div style="font-size:16px;font-weight:800;color:#e2d9f3" id="adm-modal-title">Edit Room</div>
+    <input type="hidden" id="adm-room-id">
+    <div class="adm-field"><label>Name</label><input id="adm-room-name" type="text" maxlength="32" autocomplete="off"></div>
+    <div class="adm-field"><label>Topic</label><input id="adm-room-topic" type="text" maxlength="120" autocomplete="off"></div>
+    <div class="adm-field"><label>Background <span style="color:rgba(255,255,255,.35);font-weight:400">(URL, #hex, or leave blank)</span></label><input id="adm-room-bg" type="text" autocomplete="off"></div>
+    <div class="adm-field"><label>Max Users</label><input id="adm-room-max" type="number" min="1" max="2000"></div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <label class="adm-toggle-wrap">
+        <input type="checkbox" id="adm-room-featured">
+        <span class="adm-toggle"></span>
+      </label>
+      <span style="font-size:13px;color:#e2d9f3">Featured room (shown on landing page)</span>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:4px">
+      <button class="adm-btn-primary" id="adm-room-save-btn" style="flex:1">Save</button>
+      <button class="adm-btn-ghost" id="adm-room-cancel-btn" style="flex:1">Cancel</button>
+    </div>
+    <div id="adm-room-msg" style="font-size:12px;color:#f87171;text-align:center;min-height:18px"></div>
+  </div>
+</div>
+
+<!-- ════════════ CHAT PAGE (post-join) ════════════ -->
+<div id="chat-wrap">
+  <div id="chat-room-header">
+    <span class="room-back" id="chat-back-btn">← Rooms</span>
+    <h2 id="chat-room-title">Lobby</h2>
+    <div class="room-gear">
+      <button id="gear-btn" title="Edit room settings">⚙</button>
+    </div>
+  </div>
+  <div id="chat-box">
+    <div id="chat-area"></div>
+  </div>
+</div>
+
+<!-- ════════════ EDITCHAT PANEL ════════════ -->
+<div id="editchat-overlay">
+  <div id="editchat-panel">
+    <div id="editchat-panel-header">
+      <span>Edit Chat Settings</span>
+      <button id="editchat-close">✕</button>
+    </div>
+    <div id="editchat-mount"></div>
+  </div>
+</div>
+
+<!-- Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/@simonwep/pickr@1.5.1/dist/pickr.min.js"></script>
+<script src="/assets/js/phaze-constants.js"></script>
+<script src="/assets/js/phaze-network.js"></script>
+<script src="/assets/js/phaze-avatar.js"></script>
+<script src="/assets/js/phaze-editchat.js"></script>
+<script src="/assets/js/powers.js"></script>
+<script src="/assets/js/chat.js"></script>
+
+<script>
+(function () {
+  'use strict';
+
+  // ── Server-injected config ────────────────────────────────────────────────
+  const _SC = window.__PHAZE_CONFIG__ || {};
+  const PHAZE_WS_HOST = _SC.wsUrl || (
+    (location.protocol === 'https:' ? 'wss://' : 'ws://') +
+    location.hostname +
+    (location.port && location.port !== '80' && location.port !== '443' ? ':' + location.port : '') +
+    '/ws'
+  );
+
+  const params  = new URLSearchParams(location.search);
+  const urlRoom = params.get('id') || params.get('room') || '';
+  const urlName = params.get('n')  || params.get('name') || '';
+
+  let chatInstance = null;
+  let allRooms     = [];
+
+  // ── Room cards ────────────────────────────────────────────────────────────
+  // Default bg colors per room id for thumbnail when no bg image set
+  const THUMB_COLORS = [
+    'linear-gradient(135deg,#1a0a35,#0f0520)',
+    'linear-gradient(135deg,#0a1a35,#050f20)',
+    'linear-gradient(135deg,#1a1535,#0a0f28)',
+    'linear-gradient(135deg,#200a30,#0d0518)',
+    'linear-gradient(135deg,#0a2035,#050f1a)',
+  ];
+
+  function buildRoomsGrid(rooms) {
+    allRooms = rooms;
+    renderRooms(rooms);
+  }
+
+  function renderRooms(rooms) {
+    const grid = document.getElementById('rooms-grid');
+    if (!rooms.length) {
+      grid.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:20px 0">No rooms found.</div>';
+      return;
+    }
+    grid.innerHTML = '';
+    for (const r of rooms) {
+      const card = document.createElement('div');
+      card.className = 'room-card';
+      const rawBg = r.bg || '';
+      let bg;
+      if (rawBg.match(/^https?:\/\//) || rawBg.match(/\.(jpe?g|png|gif|webp)/i)) {
+        bg = `url('${rawBg}') center/cover`;
+      } else if (rawBg.match(/^#[0-9a-f]{3,8}$/i)) {
+        bg = `linear-gradient(135deg, ${rawBg}, #08081a)`;
+      } else {
+        bg = THUMB_COLORS[r.id % THUMB_COLORS.length];
+      }
+      card.innerHTML = `
+        <div class="room-card-thumb" style="background:${bg}">
+          <div class="room-card-thumb-overlay"></div>
+          <div class="room-card-thumb-count">${r.users ?? r.online ?? 0}</div>
+        </div>
+        <div class="room-card-body">
+          <div class="room-card-name">${esc(r.name)}</div>
+          ${r.desc ? `<div class="room-card-desc">${esc(r.desc)}</div>` : ''}
+          <button class="room-card-join-btn">Enter Room</button>
+        </div>`;
+      card.addEventListener('click', () => joinRoom(r.id, undefined, { roomName: r.name }));
+      grid.appendChild(card);
+    }
+  }
+
+  // Search filter
+  document.getElementById('rooms-search').addEventListener('input', e => {
+    const q = e.target.value.trim().toLowerCase();
+    renderRooms(q ? allRooms.filter(r => r.name.toLowerCase().includes(q) || String(r.id).includes(q)) : allRooms);
+  });
+
+  // Fetch rooms
+  function loadRooms() {
+    fetch('/api/rooms')
+      .then(r => r.ok ? r.json() : [])
+      .then(data => {
+        buildRoomsGrid(data.length ? data : DEFAULT_ROOMS);
+        const total = data.reduce((a, r) => a + (r.users ?? r.online ?? 0), 0);
+        const sidebarEl = document.getElementById('sidebar-online');
+        if (sidebarEl) sidebarEl.textContent = total || '—';
+      })
+      .catch(() => buildRoomsGrid(DEFAULT_ROOMS));
+  }
+
+  const DEFAULT_ROOMS = [
+    { id: 1, name: 'Lobby',    desc: 'Main hangout room', online: 0 },
+    { id: 2, name: 'General',  desc: 'General chat',      online: 0 },
+    { id: 3, name: 'PHAZE HQ', desc: 'Official room',     online: 0 },
+  ];
+
+  loadRooms();
+  document.getElementById('rooms-refresh-btn').addEventListener('click', loadRooms);
+
+  // ── Create room ───────────────────────────────────────────────────────
+  document.getElementById('create-room-btn').addEventListener('click', () => {
+    if (!_currentUser) { showView('login', true); return; }
+    document.getElementById('cr-name').value  = '';
+    document.getElementById('cr-topic').value = '';
+    document.getElementById('cr-bg').value    = '';
+    document.getElementById('cr-msg').textContent = '';
+    document.getElementById('create-room-modal').classList.add('open');
+    setTimeout(() => document.getElementById('cr-name').focus(), 80);
+  });
+  document.getElementById('cr-cancel-btn').addEventListener('click', () =>
+    document.getElementById('create-room-modal').classList.remove('open'));
+  document.getElementById('create-room-modal').addEventListener('click', e => {
+    if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
+  });
+  document.getElementById('cr-submit-btn').addEventListener('click', async () => {
+    const name  = document.getElementById('cr-name').value.trim();
+    const topic = document.getElementById('cr-topic').value.trim();
+    const bg    = document.getElementById('cr-bg').value.trim();
+    const msg   = document.getElementById('cr-msg');
+    if (!name) { msg.style.color='#f87171'; msg.textContent='Room name is required.'; return; }
+    const btn = document.getElementById('cr-submit-btn');
+    btn.disabled = true; btn.textContent = 'Creating…';
+    try {
+      const res = await fetch('/api/rooms/create', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name, topic, bg }) }).then(r => r.json());
+      if (res.ok || res.id) {
+        document.getElementById('create-room-modal').classList.remove('open');
+        loadRooms();
+        // Jump into the new room
+        joinRoom(res.id, undefined, { roomName: name });
+      } else { msg.style.color='#f87171'; msg.textContent = res.error || 'Could not create room.'; }
+    } catch(e) { msg.style.color='#f87171'; msg.textContent = 'Network error.'; }
+    btn.disabled = false; btn.textContent = 'Create Room';
+  });
+
+  // ── Featured chat ─────────────────────────────────────────────────────────
+  // Never inside an iframe — the embed serves this same SPA, which would
+  // recurse into infinite nested landings
+  if (window.self !== window.top) document.body.classList.add('embedded');
+  // Also skip on room pages — no point loading a hidden landing-embed behind the chat
+  if (window.self === window.top && !_SC.roomId && !urlRoom) fetch('/api/featured').then(r => r.json()).then(room => {
+    if (!room) return;
+    const sec = document.getElementById('featured-section');
+    document.getElementById('featured-room-name').textContent = room.name;
+    document.getElementById('featured-topic').textContent = room.topic || '';
+    if (room.users) document.getElementById('featured-user-count').textContent = `${room.users} online`;
+    const area = document.getElementById('featured-chat-area');
+    const iframe = document.createElement('iframe');
+    iframe.src = `/chat/${room.id}`;
+    iframe.allow = 'autoplay';
+    area.appendChild(iframe);
+    sec.style.display = 'block';
+  }).catch(() => {});
+
+
+  // ── Hero quick-join ───────────────────────────────────────────────────────
+  document.getElementById('hero-join-btn').addEventListener('click', () => {
+    const val  = document.getElementById('hero-room-input').value.trim();
+    const name = urlName || undefined;
+    if (!val) return document.getElementById('hero-room-input').focus();
+    // Accept room name or numeric ID
+    const byName = allRooms.find(r => r.name.toLowerCase() === val.toLowerCase());
+    if (byName) return joinRoom(byName.id, name, { roomName: byName.name });
+    if (/^\d+$/.test(val)) return joinRoom(parseInt(val), name);
+    // try name match as partial
+    const partial = allRooms.find(r => r.name.toLowerCase().startsWith(val.toLowerCase()));
+    if (partial) return joinRoom(partial.id, name, { roomName: partial.name });
+    joinRoom(val, name); // fallback — send as-is
+  });
+  document.getElementById('hero-room-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('hero-join-btn').click();
+  });
+
+  // ── Game loading screen ───────────────────────────────────────────────────
+  const LOAD_STAGES = [
+    { pct: 10, msg: 'Establishing connection…' },
+    { pct: 30, msg: 'Authenticating…'          },
+    { pct: 55, msg: 'Joining <span>{room}</span>…' },
+    { pct: 75, msg: 'Loading chat history…'    },
+    { pct: 90, msg: 'Syncing users…'           },
+    { pct: 100, msg: 'Ready!'                  },
+  ];
+  let loadTimer = null;
+  let loadStage = 0;
+
+  function showLoader(roomName) {
+    document.getElementById('load-room-label').textContent = roomName || 'Connecting…';
+    document.getElementById('load-overlay').classList.add('active');
+    loadStage = 0;
+    advanceLoader(roomName);
+  }
+
+  function advanceLoader(roomName) {
+    const stage = LOAD_STAGES[loadStage];
+    if (!stage) return;
+    setLoaderProgress(stage.pct, stage.msg.replace('{room}', roomName || 'room'));
+    updateLoadSteps(loadStage);
+    loadStage++;
+    if (loadStage < LOAD_STAGES.length) {
+      loadTimer = setTimeout(() => advanceLoader(roomName), loadStage === 1 ? 400 : loadStage === 2 ? 500 : 350);
+    }
+  }
+
+  function setLoaderProgress(pct, msg) {
+    document.getElementById('load-bar').style.width = pct + '%';
+    document.getElementById('load-pct').textContent = pct + '%';
+    document.getElementById('load-status').innerHTML = msg;
+  }
+
+  function updateLoadSteps(activeIdx) {
+    document.querySelectorAll('.load-step').forEach((el, i) => {
+      el.classList.remove('active', 'done');
+      if (i < activeIdx) el.classList.add('done');
+      else if (i === activeIdx) el.classList.add('active');
+    });
+  }
+
+  function hideLoader() {
+    clearTimeout(loadTimer);
+    setLoaderProgress(100, 'Ready!');
+    updateLoadSteps(LOAD_STAGES.length);
+    const overlay = document.getElementById('load-overlay');
+    overlay.style.transition = 'opacity .5s ease';
+    overlay.style.opacity = '0';
+    setTimeout(() => {
+      overlay.classList.remove('active');
+      overlay.style.opacity = '';
+      overlay.style.transition = '';
+    }, 500);
+  }
+
+  // ── Join room ─────────────────────────────────────────────────────────────
+  function joinRoom(roomId, username, extra = {}) {
+    roomId  = String(roomId).trim();
+    if (!roomId) return;
+    username = username || 'Guest' + Math.floor(Math.random() * 9000 + 1000);
+
+    const roomName = extra.roomName || _SC.roomName || 'Room #' + roomId;
+    showLoader(roomName);
+
+    const wsUrl = PHAZE_WS_HOST.replace(/\/$/, '') + '/' + roomId;
+
+    document.getElementById('chat-room-title').textContent = roomName;
+
+    // Swap landing → chat after a beat so loader shows
+    setTimeout(() => {
+      document.getElementById('landing').style.display   = 'none';
+      document.getElementById('chat-wrap').style.display = 'flex';
+    }, 300);
+
+    // Clean room URL: /lobby style when the name is URL-safe, /chat/<id> otherwise
+    const rawName = extra.roomName || _SC.roomName || '';
+    const slug = /^[A-Za-z0-9_-]{1,32}$/.test(rawName) ? rawName.toLowerCase() : '';
+    history.replaceState(null, '', slug ? '/' + slug : '/chat/' + roomId);
+
+    const cfg = {
+      wsUrl,
+      roomId:       parseInt(roomId),
+      roomName,
+      username,
+      uid:          extra.uid      || _SC.uid  || 0,
+      k1:           extra.k1       || _SC.k1   || '0',
+      k2:           extra.k2       || _SC.k2   || '0',
+      avatar:       extra.avatar   || _SC.avatar || Math.floor(Math.random() * 100) + 1,
+      rank:         extra.rank     || _SC.rank  || 'guest',
+      radioUrl:     extra.radioUrl || _SC.radioUrl || '',
+      announceText: extra.announce || _SC.announce || '',
+    };
+
+    chatInstance = new FridayChat(cfg);
+    chatInstance.init();
+    // Pre-seed own powers from /api/me ownedPowers (power IDs → lookup power_num after catalog loads)
+    if (extra.ownedPowers?.length) {
+      chatInstance._seedOwnPowers = extra.ownedPowers; // stored for after catalog loads
+    }
+
+    // Hide loader once actually connected (onV fires) or after timeout
+    const loaderTimeout = setTimeout(hideLoader, 6000);
+    const origOnV = chatInstance.onV?.bind(chatInstance);
+    chatInstance.onV = function(a) {
+      if (origOnV) origOnV(a);
+      clearTimeout(loaderTimeout);
+      hideLoader();
+    };
+
+    watchConnState(chatInstance);
+    fetchRoomMeta(roomId, chatInstance);
+  }
+
+  // ── Conn dot ──────────────────────────────────────────────────────────────
+  function watchConnState(chat) {
+    const dot = document.getElementById('nav-conn-dot');
+    dot.classList.add('show');
+    const iv = setInterval(() => {
+      if (!chat.ws) return;
+      dot.classList.toggle('ok', chat.ws.readyState === WebSocket.OPEN);
+      if (chat.ws.readyState === WebSocket.CLOSED && !chat.reconnectTimer) clearInterval(iv);
+    }, 800);
+  }
+
+  // ── Room meta + gear ──────────────────────────────────────────────────────
+  function fetchRoomMeta(roomId, chat) {
+    fetch('/api/room/' + roomId + '/config')
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (!data) return;
+        if (data.name && chat?.cfg) chat.cfg.roomName = data.name;
+        setTimeout(() => maybeShowGear(chat, roomId), 2500);
+      })
+      .catch(() => setTimeout(() => maybeShowGear(chat, roomId), 2500));
+  }
+
+  function maybeShowGear(chat, roomId) {
+    const rank = chat?.cfg?.rank;
+    if (rank === 'owner' || rank === 'mainowner' || rank === 'admin') {
+      const btn = document.getElementById('gear-btn');
+      btn.style.display = 'inline-block';
+      btn.dataset.roomId = roomId;
+    }
+  }
+
+  // ── Back to rooms ─────────────────────────────────────────────────────────
+  document.getElementById('chat-back-btn').addEventListener('click', () => {
+    if (chatInstance?.ws) chatInstance.ws.close();
+    chatInstance = null;
+    document.getElementById('chat-wrap').style.display = 'none';
+    document.getElementById('landing').style.display   = 'flex';
+    history.replaceState(null, '', '/');
+    document.getElementById('nav-conn-dot').classList.remove('show', 'ok');
+    document.getElementById('gear-btn').style.display = 'none';
+  });
+
+  // ── EditChat ──────────────────────────────────────────────────────────────
+  document.getElementById('gear-btn').addEventListener('click', () =>
+    openEditChat(document.getElementById('gear-btn').dataset.roomId));
+  document.getElementById('editchat-close').addEventListener('click', closeEditChat);
+  document.getElementById('editchat-overlay').addEventListener('click', e => {
+    if (e.target === document.getElementById('editchat-overlay')) closeEditChat();
+  });
+
+  function openEditChat(roomId) {
+    document.getElementById('editchat-overlay').classList.add('open');
+    PhazeEditChat.mount(document.getElementById('editchat-mount'), roomId);
+  }
+  function closeEditChat() {
+    document.getElementById('editchat-overlay').classList.remove('open');
+    for (const p of PhazeEditChat._pickrs) { try { p.destroyAndRemove(); } catch(_) {} }
+    PhazeEditChat._pickrs = [];
+    document.getElementById('editchat-mount').innerHTML = '';
+  }
+
+  // Owned powers stash — MUST be declared before the auto-join below uses it
+  let _meOwnedPowers = [];
+
+  // ── Auto-join from server config or URL ───────────────────────────────────
+  if (_SC.roomId) {
+    joinRoom(_SC.roomId, _SC.username, {
+      uid: _SC.uid, k1: _SC.k1, k2: _SC.k2,
+      avatar: _SC.avatar, rank: _SC.rank,
+      roomName: _SC.roomName, radioUrl: _SC.radioUrl, announce: _SC.announce,
+      ownedPowers: _meOwnedPowers,
+    });
+  } else if (urlRoom) {
+    joinRoom(urlRoom, urlName);
+  }
+
+  // ── Global state ──────────────────────────────────────────────────────
+  let _currentUser = null;
+
+  const VIEWS = {
+    'landing':  'landing',
+    '/':        'landing',
+    '/store':   'store',
+    '/getphaze':'getphaze',
+    '/profile': 'profile',
+    '/settings':'settings',
+    '/login':   'login',
+    '/register':'register',
+    '/wiki':     'wiki',
+    '/help':     'help',
+    '/admin':    'admin',
+    '/rooms':    'rooms',
+    '/search':   'rooms',
+    '/transfer': 'transfer',
+    '/gifts':    'gifts',
+    '/trade':    'market',
+    '/5050':     'fifty',
+  };
+
+  const ALL_VIEW_IDS = ['landing','view-store','view-getphaze','view-profile','view-settings','view-login','view-register','view-wiki','view-help','view-admin','view-rooms','view-transfer','view-gifts','view-market','view-fifty'];
+
+  function showView(name, push) {
+    // Close chat if open
+    if (name !== 'chat') {
+      document.getElementById('chat-wrap').style.display = 'none';
+    }
+    // Hide all views
+    document.getElementById('landing').style.display = 'none';
+    for (const id of ['view-store','view-getphaze','view-profile','view-settings','view-login','view-register','view-wiki','view-help','view-admin','view-rooms','view-transfer','view-gifts','view-market','view-fifty']) {
+      document.getElementById(id).style.display = 'none';
+    }
+    // Show requested
+    const pathMap = { landing:'/', store:'/store', getphaze:'/getphaze', profile:'/profile', settings:'/settings', login:'/login', register:'/register', wiki:'/wiki', help:'/help', admin:'/admin', rooms:'/rooms', transfer:'/transfer', gifts:'/gifts', market:'/trade', fifty:'/5050' };
+    if (name === 'wiki')     loadWikiPage();
+    if (name === 'help')     loadHelpPage();
+    if (name === 'admin')    loadAdminPage();
+    if (name === 'rooms')    loadRoomsSearch();
+    if (name === 'transfer') loadTransferPage();
+    if (name === 'gifts')    loadGiftsPage();
+    if (name === 'market')   loadMarketPage();
+    if (name === 'fifty')    loadFiftyPage();
+    const el = name === 'landing' ? document.getElementById('landing') : document.getElementById('view-'+name);
+    if (el) el.style.display = 'flex';
+    if (push && pathMap[name]) history.pushState(null, '', pathMap[name]);
+    // Active nav link
+    document.querySelectorAll('.nav-links a').forEach(a => {
+      a.classList.toggle('active', a.dataset.view === name);
+    });
+    // Load data for dynamic views
+    if (name === 'store')     loadStorePage();
+    if (name === 'getphaze')  loadGetPhazePage();
+    if (name === 'profile')   loadProfilePage();
+    if (name === 'settings')  loadSettingsPage();
+  }
+
+  // ── Nav SPA link handling ─────────────────────────────────────────────
+  document.getElementById('site-nav').addEventListener('click', e => {
+    const a = e.target.closest('a[data-view]');
+    if (!a) return;
+    const view = a.dataset.view;
+    // Login/register check for protected views
+    if ((view === 'profile' || view === 'settings') && !_currentUser) {
+      e.preventDefault(); showView('login', true); return;
+    }
+    e.preventDefault(); showView(view, true);
+    // Close mobile menu
+    document.getElementById('nav-links').classList.remove('open');
+  });
+  document.getElementById('go-register')?.addEventListener('click', e => { e.preventDefault(); showView('register', true); });
+  document.getElementById('go-login')?.addEventListener('click', e => { e.preventDefault(); showView('login', true); });
+
+  window.addEventListener('popstate', () => {
+    const view = VIEWS[location.pathname] || 'landing';
+    showView(view, false);
+  });
+
+  // ── Nav user state ────────────────────────────────────────────────────
+  function setNavUser(user) {
+    _currentUser = user;
+    const wrap  = document.getElementById('nav-user-wrap');
+    const login = document.getElementById('nav-login-btn');
+    const reg   = document.getElementById('nav-register-btn');
+    if (user) {
+      const av = Math.max(1, Math.min(1759, parseInt(user.avatar) || 1));
+      document.getElementById('nav-user-av').src = `/web_gear/av/${av}.png`;
+      document.getElementById('nav-user-nick').textContent = user.nickname || user.username;
+      wrap.style.display = 'flex'; login.style.display = 'none'; reg.style.display = 'none';
+      // Hide guest CTAs from welcome bar
+      document.querySelectorAll('.welcome-bar .btn-primary, .welcome-bar-guest-only').forEach(el => el.style.display = 'none');
+      // Show admin link if applicable
+      if ((user.rank || 0) >= 4) {
+        const links = document.getElementById('nav-links');
+        if (!links.querySelector('[href="/admin"]')) {
+          const a = document.createElement('a'); a.href='/admin'; a.textContent='Admin';
+          a.dataset.view='admin'; a.style.color='#f59e0b'; links.appendChild(a);
+        }
+      }
+    } else {
+      wrap.style.display = 'none'; login.style.display = ''; reg.style.display = '';
+      document.querySelectorAll('.welcome-bar .btn-primary, .welcome-bar-guest-only').forEach(el => el.style.display = '');
+    }
+  }
+
+  // Dropdown toggle — clicks on menu items must bubble up to the SPA nav
+  // delegate (stopPropagation here was eating them and breaking navigation)
+  document.getElementById('nav-user-wrap')?.addEventListener('click', e => {
+    const wrap = document.getElementById('nav-user-wrap');
+    if (e.target.closest('#nav-dropdown')) {
+      wrap.classList.remove('open');
+      return; // let the click reach #site-nav's a[data-view] handler
+    }
+    wrap.classList.toggle('open');
+    e.stopPropagation();
+  });
+  document.addEventListener('click', () => document.getElementById('nav-user-wrap')?.classList.remove('open'));
+
+  // Logout
+  document.getElementById('nav-logout-btn')?.addEventListener('click', async e => {
+    e.preventDefault();
+    await fetch('/api/auth/logout', { method: 'POST' });
+    _currentUser = null;
+    setNavUser(null);
+    showView('landing', true);
+  });
+
+  // Mobile burger
+  document.getElementById('nav-burger')?.addEventListener('click', () => {
+    document.getElementById('nav-links').classList.toggle('open');
+  });
+
+  // Fetch current user on load; stash ownedPowers for chat power seeding
+  fetch('/api/me').then(r => r.json()).then(d => {
+    if (d.user) {
+      setNavUser(d.user);
+      _meOwnedPowers = d.user.ownedPowers || [];
+      // If chat already started, seed now
+      if (chatInstance && _meOwnedPowers.length) {
+        chatInstance._seedOwnPowers = _meOwnedPowers;
+      }
+    }
+  }).catch(() => {});
+
+  // (route-on-load moved to end of script — view loaders touch lets that
+  //  haven't initialized yet this early; TDZ crash on direct page loads)
+
+  // ── Store page ────────────────────────────────────────────────────────
+  // store always reloads on view to reflect latest balance/ownership
+  async function loadStorePage() {
+    const wrap = document.getElementById('store-grid-wrap');
+    wrap.innerHTML = '<div class="store-loading">Loading powers…</div>';
+    try {
+      const [powersRes, meRes] = await Promise.all([
+        fetch('/api/store/powers').then(r => r.json()).catch(() => []),
+        fetch('/api/me').then(r => r.json()).catch(() => ({})),
+      ]);
+      const user  = meRes.user;
+      const owned = new Set((user?.ownedPowers || []).map(Number));
+      const bal   = user?.xats ?? user?.phaze ?? 0;
+      if (user) {
+        document.getElementById('store-bal-badge').style.display = 'flex';
+        document.getElementById('store-bal-num').textContent = bal.toLocaleString();
+      }
+      if (!powersRes.length) { wrap.innerHTML = '<div class="store-loading">No powers available yet.</div>'; return; }
+      const groups = {};
+      for (const p of powersRes) { (groups[p.type] = groups[p.type] || []).push(p); }
+      const labels = { effect:'✨ Effects', smiley:'😄 Smiley Packs', badge:'🏅 Badges', hat:'🎩 Hats', namecolor:'🎨 Name Colors', aura:'🌟 Auras' };
+      wrap.innerHTML = '';
+      for (const [type, items] of Object.entries(groups)) {
+        const sec = document.createElement('div'); sec.className = 'store-section';
+        sec.innerHTML = `<div class="store-section-head">${labels[type] || type}</div><div class="power-grid"></div>`;
+        const grid = sec.querySelector('.power-grid');
+        for (const p of items) {
+          const isOwned = owned.has(Number(p.id));
+          const canBuy  = !isOwned && !!user && bal >= p.phaze_price;
+          const card = document.createElement('div');
+          card.className = 'power-card' + (isOwned ? ' owned' : '');
+          card.dataset.power = JSON.stringify(p);
+          const btnCls  = isOwned ? 'owned-btn' : canBuy ? 'buy' : 'no-bal';
+          const btnText = isOwned ? '✓ Owned' : canBuy ? `Buy · ⬡ ${p.phaze_price?.toLocaleString()}` : !user ? 'Sign in to buy' : 'Not enough Phaze';
+          card.innerHTML = `<div class="pcard-icon">${p.icon || '⬡'}</div><div class="pcard-name">${esc(p.name)}</div><div class="pcard-desc">${esc(p.description||'')}</div><div class="pcard-price">⬡ ${p.phaze_price?.toLocaleString()}</div><button class="pcard-btn ${btnCls}" data-pid="${p.id}" data-price="${p.phaze_price}" data-name="${esc(p.name)}" ${isOwned || !canBuy ? 'disabled' : ''}>${btnText}</button>`;
+          card.addEventListener('mouseenter', showPowerTooltip);
+          card.addEventListener('mousemove', movePowerTooltip);
+          card.addEventListener('mouseleave', hidePowerTooltip);
+          grid.appendChild(card);
+        }
+        wrap.appendChild(sec);
+      }
+      // Wire buy buttons
+      wrap.querySelectorAll('.pcard-btn.buy').forEach(btn => {
+        btn.addEventListener('click', e => { e.stopPropagation(); storeBuyPower(btn); });
+      });
+    } catch(e) { wrap.innerHTML = '<div class="store-loading">Failed to load. Try again.</div>'; }
+  }
+
+  async function storeBuyPower(btn) {
+    if (!_currentUser) { showView('login', true); return; }
+    const pid   = parseInt(btn.dataset.pid);
+    const price = parseInt(btn.dataset.price);
+    const name  = btn.dataset.name;
+    if (!confirm(`Buy "${name}" for ⬡ ${price.toLocaleString()}?`)) return;
+    btn.disabled = true; btn.textContent = 'Buying…';
+    try {
+      const res = await fetch('/api/store/buy', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ powerId: pid }),
+      }).then(r => r.json());
+      if (res.ok) {
+        // Update balance display
+        document.getElementById('store-bal-num').textContent = res.newBalance.toLocaleString();
+        if (_currentUser) _currentUser.xats = res.newBalance;
+        // Mark card as owned
+        btn.className = 'pcard-btn owned-btn'; btn.textContent = '✓ Owned'; btn.disabled = true;
+        btn.closest('.power-card')?.classList.add('owned');
+        showStoreToast(`🎉 You now own ${name}!`, 'ok');
+      } else {
+        btn.disabled = false; btn.textContent = `Buy · ⬡ ${price.toLocaleString()}`;
+        showStoreToast(res.error || 'Purchase failed.', 'err');
+      }
+    } catch(e) {
+      btn.disabled = false; btn.textContent = `Buy · ⬡ ${price.toLocaleString()}`;
+      showStoreToast('Network error.', 'err');
+    }
+  }
+
+  function showStoreToast(msg, type) {
+    let toast = document.getElementById('store-toast');
+    if (!toast) {
+      toast = document.createElement('div'); toast.id = 'store-toast';
+      toast.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:10px 20px;border-radius:10px;font-size:13px;font-weight:700;z-index:8000;transition:opacity .3s;pointer-events:none';
+      document.body.appendChild(toast);
+    }
+    toast.textContent = msg;
+    toast.style.background = type === 'ok' ? 'rgba(34,197,94,.92)' : 'rgba(239,68,68,.92)';
+    toast.style.color = '#fff'; toast.style.opacity = '1';
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => { toast.style.opacity = '0'; }, 3000);
+  }
+
+  // ── Power tooltip ─────────────────────────────────────────────────────
+  let _tip = null;
+  function getPowerTip() {
+    if (!_tip) {
+      _tip = document.createElement('div');
+      _tip.className = 'power-tooltip';
+      document.body.appendChild(_tip);
+    }
+    return _tip;
+  }
+  const EFFECT_DEMOS = {
+    effect:     (p) => `<div class="ptip-demo-name" style="animation:glow-pulse 1.5s infinite">${esc(p.name)}</div><div class="ptip-demo-msg">✨ Special visual effect applied to chat</div>`,
+    smiley:     (p) => `<div class="ptip-demo-name">${p.icon||'😄'} Custom smileys unlocked</div><div class="ptip-demo-msg">Use in chat: (${p.name.toLowerCase().replace(/\s/g,'')})</div>`,
+    badge:      (p) => `<div class="ptip-demo-name">${p.icon||'🏅'} Appears next to your name</div>`,
+    hat:        (p) => `<div class="ptip-demo-name">${p.icon||'🎩'} Worn on your avatar</div>`,
+    namecolor:  (p) => `<div class="ptip-demo-name" style="color:var(--accent2)">YourName</div><div class="ptip-demo-msg">Custom name color in chat</div>`,
+    aura:       (p) => `<div class="ptip-demo-name" style="text-shadow:0 0 8px var(--cyan),0 0 20px var(--cyan)">YourName</div><div class="ptip-demo-msg">Glowing aura effect</div>`,
+  };
+  function showPowerTooltip(e) {
+    const p = JSON.parse(this.dataset.power);
+    const tip = getPowerTip();
+    const demoFn = EFFECT_DEMOS[p.type] || (() => '');
+    tip.innerHTML = `
+      <span class="ptip-icon">${p.icon || '⬡'}</span>
+      <div class="ptip-name">${esc(p.name)}</div>
+      <div class="ptip-type">${p.type}</div>
+      <div class="ptip-divider"></div>
+      <div class="ptip-desc">${esc(p.description || 'No description available.')}</div>
+      <div class="ptip-preview">
+        <div class="ptip-preview-label">Preview</div>
+        ${demoFn(p)}
+      </div>
+      <div class="ptip-price-row">
+        <span style="font-size:11px;color:var(--muted)">Cost</span>
+        <span class="ptip-price">⬡ ${(p.phaze_price||0).toLocaleString()}</span>
+      </div>`;
+    movePowerTooltip(e);
+    tip.classList.add('visible');
+  }
+  function movePowerTooltip(e) {
+    const tip = getPowerTip();
+    const x = e.clientX + 16;
+    const y = e.clientY - 20;
+    const rx = x + 240 > window.innerWidth ? e.clientX - 250 : x;
+    const ry = y + 300 > window.innerHeight ? window.innerHeight - 310 : y;
+    tip.style.left = rx + 'px';
+    tip.style.top  = ry + 'px';
+  }
+  function hidePowerTooltip() {
+    getPowerTip().classList.remove('visible');
+  }
+
+  // ── Get Phaze page ────────────────────────────────────────────────────
+  function loadGetPhazePage() {
+    const pkgs = [
+      { id:'s',  phaze:500,   bonus:0,    price:'$4.99',  label:'Starter',     color:'#7c3aed', featured:false },
+      { id:'m',  phaze:1200,  bonus:200,  price:'$9.99',  label:'Popular',     color:'#06b6d4', featured:true  },
+      { id:'l',  phaze:2500,  bonus:500,  price:'$19.99', label:'Value',       color:'#a78bfa', featured:false },
+      { id:'xl', phaze:6000,  bonus:1500, price:'$44.99', label:'Pro',         color:'#f59e0b', featured:false },
+    ];
+    const container = document.getElementById('gp-pkgs');
+    if (container.children.length) return;
+    if (_currentUser) {
+      const b = _currentUser.xats ?? _currentUser.phaze ?? 0;
+      document.getElementById('gp-bal-badge').style.display = 'flex';
+      document.getElementById('gp-bal-num').textContent = b.toLocaleString();
+    }
+    container.innerHTML = '';
+    pkgs.forEach(p => {
+      const div = document.createElement('div');
+      div.className = 'gp-pkg' + (p.featured ? ' featured' : '');
+      div.innerHTML = (p.featured ? `<div class="gp-pkg-badge">MOST POPULAR</div>` : '') +
+        `<div class="gp-pkg-label">${p.label}</div>` +
+        `<div class="gp-pkg-amount" style="color:${p.color}">⬡ ${p.phaze.toLocaleString()}</div>` +
+        `<div class="gp-pkg-bonus">${p.bonus ? '+ '+p.bonus.toLocaleString()+' bonus Phaze' : ''}</div>` +
+        `<div class="gp-pkg-divider"></div>` +
+        `<div class="gp-pkg-price">${p.price}</div>` +
+        `<div class="gp-pkg-sub">one-time · no subscription</div>` +
+        `<button class="gp-pkg-btn">Buy Now</button>`;
+      div.querySelector('.gp-pkg-btn').addEventListener('click', () => {
+        if (!_currentUser) { showView('login', true); return; }
+        alert('Payment coming soon!');
+      });
+      container.appendChild(div);
+    });
+  }
+
+  // ── Profile page ──────────────────────────────────────────────────────
+  async function loadProfilePage() {
+    const loading = document.getElementById('profile-loading');
+    const content = document.getElementById('profile-content');
+    loading.style.display = 'block'; content.style.display = 'none';
+    const uid = new URLSearchParams(location.search).get('u') || (_currentUser?.id || '');
+    if (!uid) { loading.textContent = 'No user specified.'; return; }
+    try {
+      const [u, powers, activity] = await Promise.all([
+        fetch('/api/profile/' + uid).then(r => r.ok ? r.json() : null),
+        fetch('/api/profile/' + uid + '/powers').then(r => r.ok ? r.json() : []).catch(() => []),
+        fetch('/api/profile/' + uid + '/activity').then(r => r.ok ? r.json() : []).catch(() => []),
+      ]);
+      if (!u) throw new Error();
+
+      const av = Math.max(1, Math.min(1759, parseInt(u.avatar)||1));
+      document.getElementById('pv-av').src = `/web_gear/av/${av}.png`;
+      document.getElementById('pv-nick').textContent = u.nickname || u.username;
+      document.getElementById('pv-handle').textContent = '@' + u.username;
+      const rankMap = {0:'Guest',1:'Member',2:'Moderator',3:'Super Mod',4:'Admin',5:'Owner'};
+      document.getElementById('pv-rank').textContent = rankMap[u.rank||0] || 'Member';
+      document.getElementById('pv-xats').textContent = (u.xats||0).toLocaleString();
+      document.getElementById('pv-days').textContent = (u.days||0).toLocaleString();
+      document.getElementById('pv-powers-count').textContent = powers.length;
+
+      // Powers grid
+      const pwrSec = document.getElementById('pv-powers-section');
+      const pwrGrid = document.getElementById('pv-powers-grid');
+      if (powers.length) {
+        pwrGrid.innerHTML = powers.map(p =>
+          `<span class="pv-power-chip"><span class="pv-pc-icon">${p.icon||'⬡'}</span>${esc(p.name)}</span>`
+        ).join('');
+        pwrSec.style.display = 'block';
+      } else { pwrSec.style.display = 'none'; }
+
+      // Activity (own profile only)
+      const isOwn = _currentUser && String(_currentUser.id) === String(uid);
+      const actSec = document.getElementById('pv-activity-section');
+      const actList = document.getElementById('pv-activity-list');
+      if (isOwn && activity.length) {
+        actList.innerHTML = activity.map(tx => `
+          <div class="tx-row">
+            <span class="tx-icon">${tx.delta > 0 ? '📥' : '📤'}</span>
+            <div class="tx-info"><div class="tx-name">${esc(tx.reason)}</div><div class="tx-sub">${new Date(tx.created_at).toLocaleDateString()}</div></div>
+            <span class="tx-amt">${tx.delta > 0 ? '+' : ''}${tx.delta.toLocaleString()} ⬡</span>
+          </div>`).join('');
+        actSec.style.display = 'block';
+      } else { actSec.style.display = 'none'; }
+
+      // Daily reward button (own profile only)
+      const dailyWrap = document.getElementById('pv-daily-wrap');
+      if (isOwn) {
+        dailyWrap.style.display = 'block';
+        const dailyBtn = document.getElementById('pv-daily-btn');
+        if (!dailyBtn._wired) {
+          dailyBtn._wired = true;
+          dailyBtn.addEventListener('click', claimDailyReward);
+        }
+        // Check eligibility
+        fetch('/api/daily/status').then(r => r.json()).then(s => {
+          const msg = document.getElementById('pv-daily-msg');
+          if (s.claimed) {
+            dailyBtn.disabled = true;
+            dailyBtn.textContent = '✓ Claimed today';
+            msg.textContent = `Next reward in ${s.hoursLeft}h`;
+          } else {
+            dailyBtn.disabled = false;
+            dailyBtn.textContent = `🎁 Claim Daily Reward (+${s.amount} ⬡)`;
+            msg.textContent = '';
+          }
+        }).catch(() => {});
+      } else { dailyWrap.style.display = 'none'; }
+
+      loading.style.display = 'none'; content.style.display = 'block';
+    } catch(e) { loading.textContent = 'User not found.'; }
+  }
+
+  async function claimDailyReward() {
+    const btn = document.getElementById('pv-daily-btn');
+    const msg = document.getElementById('pv-daily-msg');
+    btn.disabled = true; btn.textContent = 'Claiming…';
+    try {
+      const res = await fetch('/api/daily/claim', { method:'POST' }).then(r => r.json());
+      if (res.ok) {
+        btn.textContent = '✓ Claimed today';
+        msg.textContent = `+${res.amount} ⬡ added! Next reward in 24h`;
+        msg.style.color = '#34d399';
+        document.getElementById('pv-xats').textContent = (res.newBalance||0).toLocaleString();
+        if (_currentUser) { _currentUser.xats = res.newBalance; }
+      } else {
+        msg.textContent = res.error || 'Could not claim.';
+        msg.style.color = '#f87171';
+        btn.disabled = false; btn.textContent = '🎁 Claim Daily Reward';
+      }
+    } catch(e) {
+      msg.textContent = 'Network error.'; msg.style.color = '#f87171';
+      btn.disabled = false; btn.textContent = '🎁 Claim Daily Reward';
+    }
+  }
+
+  // ── Settings page ─────────────────────────────────────────────────────
+  async function loadSettingsPage() {
+    if (!_currentUser) { showView('login', true); return; }
+    document.getElementById('set-nickname').value = _currentUser.nickname || '';
+    const curAv = Math.max(1, parseInt(_currentUser.avatar) || 1);
+    document.getElementById('set-av-preview').src = `/web_gear/av/${curAv}.png`;
+    document.getElementById('set-av-num').textContent = curAv;
+  }
+
+  // ── Avatar picker ─────────────────────────────────────────────────────
+  const AV_PAGE_SIZE = 40;
+  const AV_MAX = 1759;
+  let _avPage = 0, _avSelected = null;
+
+  // Build a compact list of known avatar IDs (1-1759 minus known gaps)
+  // We'll just try them all and let onerror hide broken ones
+  function avIdsForPage(page) {
+    const ids = [];
+    const start = page * AV_PAGE_SIZE + 1;
+    for (let i = start; i < start + AV_PAGE_SIZE && i <= AV_MAX; i++) ids.push(i);
+    return ids;
+  }
+
+  function renderAvGrid(page) {
+    _avPage = page;
+    const grid = document.getElementById('av-grid');
+    const ids  = avIdsForPage(page);
+    const totalPages = Math.ceil(AV_MAX / AV_PAGE_SIZE);
+    document.getElementById('av-page-label').textContent = `Page ${page + 1} of ${totalPages}`;
+    document.getElementById('av-prev-page').disabled = page === 0;
+    document.getElementById('av-next-page').disabled = page >= totalPages - 1;
+    grid.innerHTML = ids.map(id => `
+      <div class="av-cell${_avSelected === id ? ' selected' : ''}" data-id="${id}" title="Avatar #${id}">
+        <img src="/web_gear/av/${id}.png" alt="${id}" loading="lazy" onerror="this.closest('.av-cell').style.display='none'">
+      </div>`).join('');
+    grid.querySelectorAll('.av-cell').forEach(cell => {
+      cell.addEventListener('click', () => {
+        grid.querySelectorAll('.av-cell').forEach(c => c.classList.remove('selected'));
+        cell.classList.add('selected');
+        _avSelected = parseInt(cell.dataset.id);
+        document.getElementById('set-av-preview').src = `/web_gear/av/${_avSelected}.png`;
+        document.getElementById('set-av-num').textContent = _avSelected;
+        document.getElementById('av-save-btn').disabled = false;
+      });
+    });
+  }
+
+  document.getElementById('set-av-open-btn').addEventListener('click', () => {
+    _avSelected = Math.max(1, parseInt(_currentUser?.avatar) || 1);
+    _avPage = Math.floor((_avSelected - 1) / AV_PAGE_SIZE);
+    document.getElementById('av-picker-wrap').style.display = 'block';
+    renderAvGrid(_avPage);
+  });
+  document.getElementById('av-picker-close').addEventListener('click', () => {
+    document.getElementById('av-picker-wrap').style.display = 'none';
+  });
+  document.getElementById('av-prev-page').addEventListener('click', () => renderAvGrid(_avPage - 1));
+  document.getElementById('av-next-page').addEventListener('click', () => renderAvGrid(_avPage + 1));
+  document.getElementById('av-rand-btn').addEventListener('click', () => {
+    _avSelected = Math.floor(Math.random() * AV_MAX) + 1;
+    _avPage = Math.floor((_avSelected - 1) / AV_PAGE_SIZE);
+    renderAvGrid(_avPage);
+    document.getElementById('set-av-preview').src = `/web_gear/av/${_avSelected}.png`;
+    document.getElementById('set-av-num').textContent = _avSelected;
+    document.getElementById('av-save-btn').disabled = false;
+  });
+  document.getElementById('av-search-go').addEventListener('click', () => {
+    const n = Math.max(1, Math.min(AV_MAX, parseInt(document.getElementById('av-search').value) || 1));
+    _avSelected = n;
+    _avPage = Math.floor((n - 1) / AV_PAGE_SIZE);
+    renderAvGrid(_avPage);
+    document.getElementById('set-av-preview').src = `/web_gear/av/${n}.png`;
+    document.getElementById('set-av-num').textContent = n;
+    document.getElementById('av-save-btn').disabled = false;
+  });
+  document.getElementById('av-search').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('av-search-go').click();
+  });
+  document.getElementById('av-save-btn').addEventListener('click', async () => {
+    if (!_avSelected) return;
+    const btn = document.getElementById('av-save-btn');
+    const msg = document.getElementById('set-av-msg');
+    btn.disabled = true; btn.textContent = 'Saving…';
+    try {
+      const res = await fetch('/api/settings/avatar', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ avatar: _avSelected }) }).then(r => r.json());
+      if (res.ok) {
+        msg.className = 'settings-msg ok'; msg.textContent = 'Avatar saved!';
+        if (_currentUser) { _currentUser.avatar = _avSelected; }
+        document.getElementById('nav-user-av').src = `/web_gear/av/${_avSelected}.png`;
+        document.getElementById('av-picker-wrap').style.display = 'none';
+      } else { msg.className = 'settings-msg err'; msg.textContent = res.error || 'Failed.'; }
+    } catch(e) { msg.className = 'settings-msg err'; msg.textContent = 'Network error.'; }
+    btn.disabled = false; btn.textContent = 'Save Avatar';
+  });
+  document.getElementById('set-nick-btn')?.addEventListener('click', async () => {
+    const val = document.getElementById('set-nickname').value.trim();
+    const msg = document.getElementById('set-nick-msg');
+    if (!val) return;
+    const res = await fetch('/api/settings/nickname', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({nickname:val}) });
+    const d = await res.json();
+    msg.className = 'settings-msg ' + (d.ok ? 'ok' : 'err');
+    msg.textContent = d.ok ? 'Saved!' : (d.error || 'Error');
+    if (d.ok && _currentUser) { _currentUser.nickname = val; setNavUser(_currentUser); }
+  });
+  document.getElementById('set-pass-btn')?.addEventListener('click', async () => {
+    const old = document.getElementById('set-oldpass').value;
+    const nw  = document.getElementById('set-newpass').value;
+    const msg = document.getElementById('set-pass-msg');
+    if (!old || !nw) { msg.className='settings-msg err'; msg.textContent='Fill in both fields.'; return; }
+    const res = await fetch('/api/settings/password', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({oldPassword:old, newPassword:nw}) });
+    const d = await res.json();
+    msg.className = 'settings-msg ' + (d.ok ? 'ok' : 'err');
+    msg.textContent = d.ok ? 'Password updated!' : (d.error || 'Error');
+  });
+
+  // ── Wiki page ─────────────────────────────────────────────────────────
+  const WIKI_ARTICLES = [
+    { icon:'🔌', title:'Connecting to Chat', cat:'Getting Started', body:'Open any room from the homepage. You join as a guest automatically. To save your nickname and settings, create a free account.' },
+    { icon:'🎭', title:'Avatars', cat:'Profile', body:'Your avatar is a number from 1-1759 in the avatar set. Change it in Settings → Profile. Your avatar shows in chat next to your name.' },
+    { icon:'⬡', title:'Phaze Currency', cat:'Economy', body:'Phaze is the platform currency. Buy it in Get Phaze. Use it to buy Powers, gifts, and other premium features.' },
+    { icon:'✨', title:'Powers', cat:'Powers', body:'Powers give you special abilities in chat — effects, custom smilies, badges, hats, name colors, and auras. Buy them in the Store with Phaze.' },
+    { icon:'💬', title:'Smilies & Codes', cat:'Chat', body:'Type smiley codes like (smile) (wave) (hug) to insert smilies. Powers unlock additional smiley packs.' },
+    { icon:'🎩', title:'Ranks & Moderation', cat:'Moderation', body:'Room owners can promote users to Member, Mod, or Owner. Mods can kick and gag users. Admins control room settings.' },
+    { icon:'🔒', title:'Private Messages', cat:'Chat', body:'Click a username to open a private message tab. PMs are direct between two users and are not visible to the room.' },
+    { icon:'📢', title:'Room Announcements', cat:'Rooms', body:'Room announcements appear at the top of the chatbox. Set them in Edit Chat (room owners/admins only).' },
+    { icon:'🎵', title:'Radio / Music', cat:'Rooms', body:'Rooms can have a radio stream URL set by the owner. It plays automatically when you join if your browser allows autoplay.' },
+    { icon:'🤖', title:'Friday Bot', cat:'Bots', body:'Friday is our AI-powered chat bot. It joins rooms and can answer questions, play games, and moderate. Coming soon.' },
+    { icon:'🖥️', title:'Flash vs HTML5', cat:'Technical', body:'PHAZE supports both HTML5 (default) and Flash chat via Ruffle. Access Flash at /flash/RoomName. Flash is slower but has more visual features.' },
+    { icon:'🔗', title:'Room Links', cat:'Rooms', body:'Share room links as phaze.world/RoomName. Each room has a unique name. Rooms can also be accessed by ID: phaze.world/chat/1.' },
+  ];
+  let _wikiLoaded = false;
+  function loadWikiPage() {
+    if (_wikiLoaded) return;
+    _wikiLoaded = true;
+    const grid = document.getElementById('wiki-grid');
+    const search = document.getElementById('wiki-search');
+    function renderWiki(filter) {
+      const q = (filter || '').toLowerCase();
+      const items = q ? WIKI_ARTICLES.filter(a => a.title.toLowerCase().includes(q) || a.body.toLowerCase().includes(q) || a.cat.toLowerCase().includes(q)) : WIKI_ARTICLES;
+      grid.innerHTML = items.map(a => `
+        <div class="wiki-card" onclick="this.classList.toggle('open')">
+          <div class="wiki-card-head">
+            <span class="wiki-icon">${a.icon}</span>
+            <div>
+              <div class="wiki-title">${esc(a.title)}</div>
+              <div class="wiki-cat">${esc(a.cat)}</div>
+            </div>
+            <span class="wiki-arrow">›</span>
+          </div>
+          <div class="wiki-body">${esc(a.body)}</div>
+        </div>`).join('');
+    }
+    renderWiki('');
+    search.addEventListener('input', () => renderWiki(search.value));
+  }
+
+  // ── Help page ─────────────────────────────────────────────────────────
+  const HELP_FAQS = [
+    { q:'How do I create an account?', a:'Click "Join Free" in the top right. Pick a username and password. Your account is created instantly with no email required.' },
+    { q:'I forgot my password — how do I reset it?', a:'Currently password resets require contacting an admin. Security question reset is coming soon.' },
+    { q:'Why can\'t I see messages in the chat?', a:'Try refreshing the page. If the chat says "Connecting…" check your internet. If the issue persists the server may be restarting (usually less than 30 seconds).' },
+    { q:'How do I change my nickname?', a:'Go to Settings from the top-right avatar menu. Enter your new nickname and save.' },
+    { q:'What is Phaze and how do I earn it?', a:'Phaze is the platform currency. You earn a small amount daily by logging in. You can also buy it in Get Phaze. Use it to buy Powers in the Store.' },
+    { q:'Can I get banned?', a:'Yes. Breaking room rules, harassment, or spam can result in a room ban or platform ban. See Terms of Service for details.' },
+    { q:'How do I use Flash chat?', a:'Go to phaze.world/flash/RoomName. Flash is powered by Ruffle, a Flash emulator. Your browser must support WebAssembly.' },
+    { q:'How do I report a user?', a:'Right-click their name in the member list and select "Report". Platform admins review all reports.' },
+  ];
+  let _helpLoaded = false;
+  function loadHelpPage() {
+    if (_helpLoaded) return;
+    _helpLoaded = true;
+    document.getElementById('help-content').innerHTML = HELP_FAQS.map(f => `
+      <div class="faq-item" onclick="this.classList.toggle('open')">
+        <div class="faq-q">${esc(f.q)}<span class="faq-caret">›</span></div>
+        <div class="faq-a">${esc(f.a)}</div>
+      </div>`).join('');
+  }
+
+  // ── Transfer page ─────────────────────────────────────────────────────
+  let _trTarget = null;
+
+  function loadTransferPage() {
+    const btn    = document.getElementById('tr-lookup-btn');
+    const sendBtn = document.getElementById('tr-send-btn');
+    if (!btn._wired) {
+      btn._wired = true;
+      btn.addEventListener('click', trLookup);
+      document.getElementById('tr-recipient').addEventListener('keydown', e => { if (e.key==='Enter') trLookup(); });
+      sendBtn.addEventListener('click', trSend);
+    }
+    // Refresh balance
+    fetch('/api/me').then(r => r.json()).then(u => {
+      if (u.id) document.getElementById('tr-balance').textContent = '⬡ ' + (u.xats||0).toLocaleString();
+    }).catch(() => {});
+    // Pre-fill recipient from ?to=uid (chat user dialog deep-link)
+    const to = new URLSearchParams(location.search).get('to');
+    if (to) { document.getElementById('tr-recipient').value = to; trLookup(); }
+    trLoadHistory();
+  }
+
+  async function trLookup() {
+    const q = document.getElementById('tr-recipient').value.trim();
+    if (!q) return;
+    const preview = document.getElementById('tr-user-preview');
+    preview.style.display = 'none';
+    _trTarget = null;
+    document.getElementById('tr-send-btn').disabled = true;
+    try {
+      const u = await fetch(`/api/user/lookup?q=${encodeURIComponent(q)}`).then(r => r.json());
+      if (!u || u.error) { showTrMsg('User not found.', 'err'); return; }
+      _trTarget = u;
+      document.getElementById('tr-user-av').src = `/web_gear/av/${Math.max(1,u.avatar||1)}.png`;
+      document.getElementById('tr-user-name').textContent = u.nickname || u.username;
+      document.getElementById('tr-user-sub').textContent  = `@${u.username} · #${u.id}`;
+      preview.style.display = 'flex';
+      document.getElementById('tr-send-btn').disabled = false;
+      document.getElementById('tr-msg').textContent = '';
+    } catch(e) { showTrMsg('Lookup failed.', 'err'); }
+  }
+
+  async function trSend() {
+    if (!_trTarget) return;
+    const amt  = parseInt(document.getElementById('tr-amount').value);
+    const note = document.getElementById('tr-note').value.trim();
+    if (!amt || amt < 1) { showTrMsg('Enter a valid amount.', 'err'); return; }
+    const btn = document.getElementById('tr-send-btn');
+    btn.disabled = true; btn.textContent = 'Sending…';
+    try {
+      const res = await fetch('/api/transfer', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ to: _trTarget.id, amount: amt, note }) }).then(r => r.json());
+      if (res.ok) {
+        showTrMsg(`✓ Sent ⬡ ${amt.toLocaleString()} to ${_trTarget.nickname || _trTarget.username}`, 'ok');
+        document.getElementById('tr-amount').value = '';
+        document.getElementById('tr-balance').textContent = '⬡ ' + (res.newBalance||0).toLocaleString();
+        trLoadHistory();
+      } else {
+        showTrMsg(res.error || 'Transfer failed.', 'err');
+      }
+    } catch(e) { showTrMsg('Network error.', 'err'); }
+    btn.disabled = false; btn.textContent = 'Send Phaze';
+  }
+
+  function showTrMsg(msg, type) {
+    const el = document.getElementById('tr-msg');
+    el.textContent = msg;
+    el.style.color = type === 'ok' ? '#34d399' : '#f87171';
+  }
+
+  async function trLoadHistory() {
+    const list = document.getElementById('tr-history');
+    try {
+      const rows = await fetch('/api/transfer/history').then(r => r.json());
+      if (!rows.length) { list.innerHTML = '<div style="color:rgba(255,255,255,.25);font-size:12px;text-align:center;padding:16px 0">No transfers yet.</div>'; return; }
+      list.innerHTML = rows.map(tx => `
+        <div class="tx-row">
+          <span class="tx-icon">${tx.delta > 0 ? '📥' : '📤'}</span>
+          <div class="tx-info">
+            <div class="tx-name">${esc(tx.reason)}</div>
+            <div class="tx-sub">${new Date(tx.created_at).toLocaleDateString()}</div>
+          </div>
+          <span class="tx-amt">${tx.delta > 0 ? '+' : ''}${tx.delta.toLocaleString()} ⬡</span>
+        </div>`).join('');
+    } catch(e) { list.innerHTML = ''; }
+  }
+
+  // ── Gifts page ────────────────────────────────────────────────────────
+  let _giTarget = null, _giSelected = null;
+
+  function loadGiftsPage() {
+    const btn = document.getElementById('gi-lookup-btn');
+    const sendBtn = document.getElementById('gi-send-btn');
+    if (!btn._wired) {
+      btn._wired = true;
+      btn.addEventListener('click', giLookup);
+      document.getElementById('gi-recipient').addEventListener('keydown', e => { if (e.key==='Enter') giLookup(); });
+      sendBtn.addEventListener('click', giSend);
+    }
+    // Pre-fill recipient from ?to=uid (chat user dialog deep-link)
+    const to = new URLSearchParams(location.search).get('to');
+    if (to) { document.getElementById('gi-recipient').value = to; giLookup(); }
+    giLoadPowers();
+  }
+
+  async function giLookup() {
+    const q = document.getElementById('gi-recipient').value.trim();
+    if (!q) return;
+    const preview = document.getElementById('gi-user-preview');
+    preview.style.display = 'none';
+    _giTarget = null;
+    updateGiSendBtn();
+    try {
+      const u = await fetch(`/api/user/lookup?q=${encodeURIComponent(q)}`).then(r => r.json());
+      if (!u || u.error) { showGiMsg('User not found.', 'err'); return; }
+      _giTarget = u;
+      document.getElementById('gi-user-av').src = `/web_gear/av/${Math.max(1,u.avatar||1)}.png`;
+      document.getElementById('gi-user-name').textContent = u.nickname || u.username;
+      document.getElementById('gi-user-sub').textContent  = `@${u.username} · #${u.id}`;
+      preview.style.display = 'flex';
+      document.getElementById('gi-msg').textContent = '';
+      updateGiSendBtn();
+    } catch(e) { showGiMsg('Lookup failed.', 'err'); }
+  }
+
+  async function giLoadPowers() {
+    const grid = document.getElementById('gi-powers-grid');
+    grid.innerHTML = '<div style="color:rgba(255,255,255,.25);font-size:12px">Loading your powers…</div>';
+    try {
+      const powers = await fetch('/api/my/powers').then(r => r.json());
+      if (!powers.length) {
+        grid.innerHTML = '<div style="color:rgba(255,255,255,.25);font-size:12px;grid-column:1/-1">You don\'t own any powers yet. <a href="/store" data-view="store" style="color:var(--accent2)">Visit the Store →</a></div>';
+        return;
+      }
+      grid.innerHTML = powers.map(p => `
+        <div class="gi-pcard" data-pid="${p.id}">
+          <div class="gi-pcard-icon">${p.icon || '⬡'}</div>
+          <div class="gi-pcard-name">${esc(p.name)}</div>
+          <div class="gi-pcard-type">${p.type}</div>
+        </div>`).join('');
+      grid.querySelectorAll('.gi-pcard').forEach(card => {
+        card.addEventListener('click', () => {
+          grid.querySelectorAll('.gi-pcard').forEach(c => c.classList.remove('selected'));
+          card.classList.add('selected');
+          _giSelected = parseInt(card.dataset.pid);
+          updateGiSendBtn();
+        });
+      });
+      // Wire store link if present
+      grid.querySelector('a[data-view]')?.addEventListener('click', e => {
+        e.preventDefault(); showView(e.currentTarget.dataset.view, true);
+      });
+    } catch(e) { grid.innerHTML = '<div style="color:#f87171;font-size:12px">Failed to load powers.</div>'; }
+  }
+
+  function updateGiSendBtn() {
+    document.getElementById('gi-send-btn').disabled = !(_giTarget && _giSelected);
+  }
+
+  async function giSend() {
+    if (!_giTarget || !_giSelected) return;
+    const btn = document.getElementById('gi-send-btn');
+    btn.disabled = true; btn.textContent = 'Sending…';
+    try {
+      const res = await fetch('/api/gifts/send', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ to: _giTarget.id, powerId: _giSelected }) }).then(r => r.json());
+      if (res.ok) {
+        showGiMsg(`🎁 Gift sent to ${_giTarget.nickname || _giTarget.username}!`, 'ok');
+        _giSelected = null;
+        document.getElementById('gi-powers-grid').querySelectorAll('.gi-pcard').forEach(c => c.classList.remove('selected'));
+        giLoadPowers();
+      } else {
+        showGiMsg(res.error || 'Gift failed.', 'err');
+      }
+    } catch(e) { showGiMsg('Network error.', 'err'); }
+    btn.disabled = false; btn.textContent = 'Send Gift';
+    updateGiSendBtn();
+  }
+
+  function showGiMsg(msg, type) {
+    const el = document.getElementById('gi-msg');
+    el.textContent = msg;
+    el.style.color = type === 'ok' ? '#34d399' : '#f87171';
+  }
+
+  // ── Trade market page ─────────────────────────────────────────────────
+  function loadMarketPage() {
+    const listBtn = document.getElementById('mk-list-btn');
+    if (!listBtn._wired) {
+      listBtn._wired = true;
+      listBtn.addEventListener('click', mkList);
+    }
+    mkLoadSellable();
+    mkLoadMine();
+    mkLoadListings();
+  }
+
+  function showMkSellMsg(msg, type) {
+    const el = document.getElementById('mk-sell-msg');
+    el.textContent = msg;
+    el.style.color = type === 'ok' ? '#34d399' : '#f87171';
+  }
+
+  async function mkLoadSellable() {
+    const sel = document.getElementById('mk-power-sel');
+    try {
+      const powers = await fetch('/api/my/powers').then(r => r.json());
+      sel.innerHTML = '<option value="">— pick a power you own —</option>' +
+        (Array.isArray(powers) ? powers.map(p => `<option value="${p.id}">${esc(p.name)} (${p.type})</option>`).join('') : '');
+    } catch(e) {}
+  }
+
+  async function mkLoadMine() {
+    const wrap = document.getElementById('mk-mine');
+    try {
+      const mine = await fetch('/api/market/mine').then(r => r.json());
+      const active = (Array.isArray(mine) ? mine : []).filter(l => l.status === 'active');
+      wrap.innerHTML = active.length ? active.map(l => `
+        <div style="display:flex;align-items:center;gap:10px;background:rgba(124,58,237,.07);border:1px solid rgba(124,58,237,.15);border-radius:8px;padding:8px 12px;font-size:12px">
+          <span style="font-weight:700;color:#c4b5fd">${esc(l.name)}</span>
+          <span style="color:rgba(255,255,255,.5)">⬡ ${l.price}</span>
+          <button class="adm-btn" data-cancel="${l.id}" style="margin-left:auto;font-size:11px;padding:4px 10px">Cancel</button>
+        </div>`).join('') : '';
+      wrap.querySelectorAll('[data-cancel]').forEach(b => b.addEventListener('click', async () => {
+        b.disabled = true;
+        await fetch('/api/market/cancel', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ listingId: parseInt(b.dataset.cancel) }) }).catch(() => {});
+        mkLoadMine(); mkLoadListings();
+      }));
+    } catch(e) {}
+  }
+
+  async function mkList() {
+    const pid = parseInt(document.getElementById('mk-power-sel').value);
+    const price = parseInt(document.getElementById('mk-price').value);
+    if (!pid)   return showMkSellMsg('Pick a power to sell.', 'err');
+    if (!price || price < 1 || price > 1000000) return showMkSellMsg('Price must be 1 – 1,000,000.', 'err');
+    const btn = document.getElementById('mk-list-btn');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/market/list', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ powerId: pid, price }) }).then(r => r.json());
+      if (res.ok) {
+        showMkSellMsg('Listed! Buyers can now see it below.', 'ok');
+        document.getElementById('mk-price').value = '';
+        mkLoadMine(); mkLoadListings();
+      } else showMkSellMsg(res.error || 'Listing failed.', 'err');
+    } catch(e) { showMkSellMsg('Network error.', 'err'); }
+    btn.disabled = false;
+  }
+
+  async function mkLoadListings() {
+    const grid = document.getElementById('mk-grid');
+    const empty = document.getElementById('mk-empty');
+    grid.innerHTML = '<div style="color:rgba(255,255,255,.25);font-size:12px;grid-column:1/-1">Loading listings…</div>';
+    try {
+      const [rows, meRes] = await Promise.all([
+        fetch('/api/market').then(r => r.json()),
+        fetch('/api/me').then(r => r.json()).catch(() => ({})),
+      ]);
+      const myId = meRes?.user?.id || 0;
+      const list = Array.isArray(rows) ? rows : [];
+      empty.style.display = list.length ? 'none' : 'block';
+      grid.innerHTML = list.map(l => `
+        <div style="background:rgba(14,14,28,.9);border:1px solid rgba(124,58,237,.18);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px">
+          <div style="font-size:14px;font-weight:800;color:#e2d9f3">${esc(l.display_name || l.name)}</div>
+          <div style="font-size:11px;color:rgba(255,255,255,.4)">${esc(l.type)} · sold by ${esc(l.seller_name || '?')}</div>
+          <div style="font-size:16px;font-weight:900;color:#c4b5fd">⬡ ${l.price}</div>
+          ${l.seller_id === myId
+            ? '<div style="font-size:11px;color:rgba(255,255,255,.3);text-align:center;padding:6px">Your listing</div>'
+            : `<button class="adm-btn-primary" data-buy="${l.id}" style="padding:8px;font-size:12px">Buy</button>`}
+        </div>`).join('');
+      grid.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', async () => {
+        b.disabled = true; b.textContent = 'Buying…';
+        const msgEl = document.getElementById('mk-msg');
+        try {
+          const res = await fetch('/api/market/buy', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ listingId: parseInt(b.dataset.buy) }) }).then(r => r.json());
+          if (res.ok) {
+            msgEl.textContent = '✅ Power purchased!';
+            msgEl.style.color = '#34d399';
+            mkLoadListings(); mkLoadSellable();
+          } else {
+            msgEl.textContent = res.error || 'Purchase failed.';
+            msgEl.style.color = '#f87171';
+            b.disabled = false; b.textContent = 'Buy';
+          }
+        } catch(e) {
+          msgEl.textContent = 'Network error.'; msgEl.style.color = '#f87171';
+          b.disabled = false; b.textContent = 'Buy';
+        }
+      }));
+    } catch(e) { grid.innerHTML = '<div style="color:#f87171;font-size:12px;grid-column:1/-1">Failed to load listings.</div>'; }
+  }
+
+  // ── 50/50 game page ───────────────────────────────────────────────────
+  function loadFiftyPage() {
+    if (!_currentUser) { showView('login', true); return; }
+    const btn = document.getElementById('ff-bet-btn');
+    if (!btn._wired) {
+      btn._wired = true;
+      btn.addEventListener('click', ffBet);
+    }
+    ffRefresh();
+  }
+
+  function ffMsg(text, ok) {
+    const el = document.getElementById('ff-msg');
+    el.textContent = text;
+    el.style.color = ok ? '#34d399' : '#f87171';
+  }
+
+  async function ffRefresh() {
+    try {
+      const d = await fetch('/api/5050').then(r => r.json());
+      if (d.error) return;
+      document.getElementById('ff-balance').textContent = `⬡ ${d.xats}`;
+      const open = document.getElementById('ff-open');
+      open.innerHTML = d.open.length ? d.open.map(b => `
+        <div style="display:flex;align-items:center;gap:12px;background:rgba(14,14,28,.9);border:1px solid rgba(124,58,237,.18);border-radius:10px;padding:12px 16px">
+          <span style="font-size:15px;font-weight:900;color:#c4b5fd">⬡ ${b.amount}</span>
+          <span style="font-size:12px;color:rgba(255,255,255,.45)">by ${esc(b.user)}</span>
+          ${b.self
+            ? `<button class="adm-btn" data-ffremove="${b.id}" style="margin-left:auto;font-size:11px">Cancel</button>`
+            : `<button class="adm-btn-primary" data-fftake="${b.id}" style="margin-left:auto;font-size:12px;padding:7px 16px">Take Bet</button>`}
+        </div>`).join('')
+        : '<div style="color:rgba(255,255,255,.25);font-size:13px;padding:14px;text-align:center">No open bets — place one!</div>';
+      open.querySelectorAll('[data-fftake]').forEach(b => b.addEventListener('click', () => ffTake(b)));
+      open.querySelectorAll('[data-ffremove]').forEach(b => b.addEventListener('click', () => ffRemove(b)));
+      document.getElementById('ff-recent').innerHTML = d.recent.length ? d.recent.map(r => `
+        <div style="display:flex;align-items:center;gap:10px;font-size:12px;padding:8px 12px;background:rgba(14,14,28,.7);border-radius:8px">
+          <span style="font-weight:800;color:${r.won ? '#34d399' : '#f87171'}">${r.won ? 'WON' : 'LOST'}</span>
+          <span style="color:#c4b5fd">⬡ ${r.amount}</span>
+          <span style="color:rgba(255,255,255,.4)">vs ${esc(r.opponent || '?')}</span>
+        </div>`).join('')
+        : '<div style="color:rgba(255,255,255,.25);font-size:12px">No games yet.</div>';
+    } catch(e) {}
+  }
+
+  async function ffBet() {
+    const amount = parseInt(document.getElementById('ff-amount').value) || 0;
+    if (amount < 100) return ffMsg('Minimum bet is 100 Phaze.', false);
+    const btn = document.getElementById('ff-bet-btn');
+    btn.disabled = true;
+    try {
+      const d = await fetch('/api/5050/bet', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ amount }) }).then(r => r.json());
+      if (d.ok) { ffMsg('Bet placed — waiting for a challenger.', true); document.getElementById('ff-amount').value=''; }
+      else ffMsg(d.error || 'Bet failed.', false);
+    } catch(e) { ffMsg('Network error.', false); }
+    btn.disabled = false;
+    ffRefresh();
+  }
+
+  async function ffTake(btn) {
+    btn.disabled = true; btn.textContent = 'Flipping…';
+    try {
+      const d = await fetch('/api/5050/take', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ id: parseInt(btn.dataset.fftake) }) }).then(r => r.json());
+      if (d.ok) ffMsg(d.won ? '🎉 YOU WON the pot!' : '💀 You lost. House always remembers.', d.won);
+      else ffMsg(d.error || 'Take failed.', false);
+    } catch(e) { ffMsg('Network error.', false); }
+    ffRefresh();
+  }
+
+  async function ffRemove(btn) {
+    btn.disabled = true;
+    try {
+      const d = await fetch('/api/5050/remove', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ id: parseInt(btn.dataset.ffremove) }) }).then(r => r.json());
+      if (d.ok) ffMsg('Bet cancelled and refunded.', true);
+      else ffMsg(d.error || 'Cancel failed.', false);
+    } catch(e) { ffMsg('Network error.', false); }
+    ffRefresh();
+  }
+
+  // ── Rooms search page ─────────────────────────────────────────────────
+  let _rsSort = 'popular', _rsQuery = '', _rsTimer = null;
+
+  function loadRoomsSearch() {
+    // Wire up controls once
+    const input = document.getElementById('rs-input');
+    if (!input._rsWired) {
+      input._rsWired = true;
+      // Promote form
+      document.getElementById('rs-promote-btn')?.addEventListener('click', () => {
+        if (!_currentUser) { showView('login', true); return; }
+        const f = document.getElementById('rs-promote-form');
+        f.style.display = f.style.display === 'flex' ? 'none' : 'flex';
+      });
+      document.getElementById('pr-hours')?.addEventListener('input', e => {
+        const h = Math.max(1, Math.min(168, parseInt(e.target.value) || 0));
+        document.getElementById('pr-price').textContent = h * 100;
+      });
+      document.getElementById('pr-go')?.addEventListener('click', async () => {
+        const room  = document.getElementById('pr-room').value.trim();
+        const hours = parseInt(document.getElementById('pr-hours').value) || 0;
+        const msg   = document.getElementById('pr-msg');
+        const btn   = document.getElementById('pr-go');
+        if (!room) { msg.textContent = 'Enter a room name.'; msg.style.color = '#f87171'; return; }
+        btn.disabled = true;
+        try {
+          const d = await fetch('/api/promote', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ room, hours }) }).then(r => r.json());
+          if (d.ok) { msg.textContent = `📣 ${d.room} promoted for ${d.hours}h!`; msg.style.color = '#34d399'; fetchRooms(); }
+          else { msg.textContent = d.error || 'Promotion failed.'; msg.style.color = '#f87171'; }
+        } catch(e) { msg.textContent = 'Network error.'; msg.style.color = '#f87171'; }
+        btn.disabled = false;
+      });
+      input.addEventListener('input', () => {
+        clearTimeout(_rsTimer);
+        _rsTimer = setTimeout(() => { _rsQuery = input.value.trim(); fetchRooms(); }, 280);
+      });
+      input.addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(_rsTimer); _rsQuery = input.value.trim(); fetchRooms(); } });
+      document.querySelectorAll('.rs-sort').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.rs-sort').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          _rsSort = btn.dataset.sort;
+          fetchRooms();
+        });
+      });
+    }
+    // Keep input in sync if navigating back
+    input.value = _rsQuery;
+    fetchRooms();
+  }
+
+  function showRsSkeletons() {
+    const grid = document.getElementById('rs-grid');
+    grid.innerHTML = Array(6).fill('<div class="rs-skeleton"></div>').join('');
+    document.getElementById('rs-empty').style.display = 'none';
+    document.getElementById('rs-stats').textContent = '';
+  }
+
+  async function fetchRooms() {
+    showRsSkeletons();
+    const params = new URLSearchParams({ sort: _rsSort, limit: '60' });
+    if (_rsQuery) params.set('q', _rsQuery);
+    try {
+      const rooms = await fetch('/api/rooms?' + params).then(r => r.json());
+      renderRoomsSearch(rooms);
+    } catch(e) {
+      document.getElementById('rs-grid').innerHTML = '<div style="grid-column:1/-1;text-align:center;color:rgba(255,255,255,.25);padding:40px 0;font-size:13px">Failed to load rooms.</div>';
+    }
+  }
+
+  function renderRoomsSearch(rooms) {
+    const grid  = document.getElementById('rs-grid');
+    const empty = document.getElementById('rs-empty');
+    const stats = document.getElementById('rs-stats');
+    const totalOnline = rooms.reduce((a, r) => a + (r.users || 0), 0);
+
+    if (!rooms.length) {
+      grid.innerHTML = '';
+      empty.style.display = 'block';
+      document.getElementById('rs-empty-q').textContent = _rsQuery;
+      stats.textContent = '';
+      return;
+    }
+
+    empty.style.display = 'none';
+    stats.textContent = `${rooms.length} room${rooms.length !== 1 ? 's' : ''} · ${totalOnline} online`;
+
+    grid.innerHTML = rooms.map(r => {
+      const rawBg = r.bg || '';
+      let thumbStyle;
+      if (rawBg.match(/^https?:\/\//) || rawBg.match(/\.(jpe?g|png|gif|webp)/i)) {
+        thumbStyle = `background:url('${rawBg}') center/cover`;
+      } else if (rawBg.match(/^#[0-9a-f]{3,8}$/i)) {
+        thumbStyle = `background:linear-gradient(135deg,${rawBg},#08081a)`;
+      } else {
+        const COLORS = ['linear-gradient(135deg,#1e1b4b,#312e81)','linear-gradient(135deg,#0c1445,#1e3a5f)','linear-gradient(135deg,#1a0533,#3b0764)','linear-gradient(135deg,#0f2027,#203a43)','linear-gradient(135deg,#0d0d1a,#1a0533)'];
+        thumbStyle = `background:${COLORS[r.id % COLORS.length]}`;
+      }
+      const icon    = r.icon || '💬';
+      const online  = r.users || 0;
+      const maxU    = r.max_users || 200;
+      const pct     = Math.min(100, Math.round(online / maxU * 100));
+      const topic   = r.topic || r.desc || '';
+      return `
+        <div class="rs-card" data-rid="${r.id}" data-rname="${esc(r.name)}">
+          <div class="rs-thumb" style="${thumbStyle}">
+            <div class="rs-thumb-overlay"></div>
+            ${r.promoted ? '<span class="rs-featured-badge" style="background:linear-gradient(135deg,#f59e0b,#f97316);color:#1a1000">📣 Promoted</span>' : (r.featured ? '<span class="rs-featured-badge">★ Featured</span>' : '')}
+            ${online > 0  ? `<span class="rs-online-badge">● ${online} online</span>` : ''}
+            <span class="rs-thumb-icon">${icon}</span>
+          </div>
+          <div class="rs-body">
+            <div class="rs-name">${esc(r.name)}</div>
+            ${topic ? `<div class="rs-topic" title="${esc(topic)}">${esc(topic)}</div>` : ''}
+            <div class="rs-footer">
+              <div>
+                <div class="rs-capacity">${online} / ${maxU} users</div>
+                <div style="width:80px;height:3px;background:rgba(255,255,255,.08);border-radius:2px;margin-top:4px">
+                  <div style="width:${pct}%;height:100%;background:var(--accent2);border-radius:2px;transition:width .3s"></div>
+                </div>
+              </div>
+              <button class="rs-join-btn">Join →</button>
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+
+    grid.querySelectorAll('.rs-card').forEach(card => {
+      const rid   = parseInt(card.dataset.rid);
+      const rname = card.dataset.rname;
+      card.addEventListener('click', e => {
+        if (e.target.classList.contains('rs-join-btn') || e.target.closest('.rs-join-btn')) {
+          joinRoomFromSearch(rid, rname);
+        } else {
+          joinRoomFromSearch(rid, rname);
+        }
+      });
+    });
+  }
+
+  function joinRoomFromSearch(rid, rname) {
+    joinRoom(rid, undefined, { roomName: rname });
+  }
+
+  // ── Admin panel ───────────────────────────────────────────────────────
+  let _admLoaded = false;
+  function loadAdminPage() {
+    // Tab switching
+    if (!_admLoaded) {
+      _admLoaded = true;
+      document.querySelectorAll('.adm-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.adm-tab').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          const t = btn.dataset.tab;
+          ['rooms','users','economy'].forEach(id => {
+            document.getElementById('adm-tab-' + id).style.display = id === t ? '' : 'none';
+          });
+          if (t === 'rooms')   admLoadRooms();
+          if (t === 'users')   admLoadUsers();
+          if (t === 'economy') admLoadEconomy();
+        });
+      });
+
+      document.getElementById('adm-new-room-btn').addEventListener('click', () => admOpenModal(null));
+      document.getElementById('adm-room-cancel-btn').addEventListener('click', admCloseModal);
+      document.getElementById('adm-room-save-btn').addEventListener('click', admSaveRoom);
+      document.getElementById('adm-room-modal').addEventListener('click', e => { if (e.target === e.currentTarget) admCloseModal(); });
+
+      document.getElementById('adm-user-search-btn').addEventListener('click', () => admLoadUsers(document.getElementById('adm-user-search').value.trim()));
+      document.getElementById('adm-user-search').addEventListener('keydown', e => { if (e.key==='Enter') admLoadUsers(document.getElementById('adm-user-search').value.trim()); });
+
+      document.getElementById('adm-give-btn').addEventListener('click', admGivePhaze);
+    }
+    admLoadRooms();
+  }
+
+  async function admLoadRooms() {
+    const list = document.getElementById('adm-rooms-list');
+    list.innerHTML = '<div class="adm-empty">Loading…</div>';
+    try {
+      const rows = await fetch('/api/admin/rooms').then(r => r.json());
+      if (!rows.length) { list.innerHTML = '<div class="adm-empty">No rooms yet.</div>'; return; }
+      list.innerHTML = rows.map(r => `
+        <div class="adm-row" data-rid="${r.id}">
+          <div class="adm-row-info">
+            <div class="adm-row-name">${esc(r.name)} ${r.featured ? '<span class="adm-badge adm-badge-featured">Featured</span>' : ''}</div>
+            <div class="adm-row-sub">#${r.id} · ${r.users||0}/${r.max_users||200} online · ${r.topic ? esc(r.topic.slice(0,60)) : 'no topic'}</div>
+          </div>
+          <div class="adm-row-actions">
+            ${r.featured
+              ? `<button class="adm-btn-sm" data-action="unfeature" data-rid="${r.id}">Unfeature</button>`
+              : `<button class="adm-btn-sm" data-action="feature" data-rid="${r.id}">Set Featured</button>`}
+            <button class="adm-btn-sm" data-action="edit" data-rid="${r.id}">Edit</button>
+            <button class="adm-btn-danger" data-action="delroom" data-rid="${r.id}">Delete</button>
+          </div>
+        </div>`).join('');
+      list.querySelectorAll('[data-action]').forEach(btn => {
+        btn.addEventListener('click', () => admRoomAction(btn.dataset.action, parseInt(btn.dataset.rid), rows));
+      });
+    } catch(e) { list.innerHTML = '<div class="adm-empty">Failed to load rooms.</div>'; }
+  }
+
+  async function admRoomAction(action, rid, rows) {
+    if (action === 'edit') {
+      const room = rows.find(r => r.id === rid);
+      if (room) admOpenModal(room);
+    } else if (action === 'feature') {
+      await fetch(`/api/rooms/${rid}/feature`, { method:'POST' });
+      admLoadRooms();
+    } else if (action === 'unfeature') {
+      await fetch(`/api/rooms/${rid}/unfeature`, { method:'POST' });
+      admLoadRooms();
+    } else if (action === 'delroom') {
+      if (!confirm('Delete this room? This cannot be undone.')) return;
+      const r = await fetch(`/api/admin/rooms/${rid}`, { method:'DELETE' }).then(r => r.json());
+      if (r.ok) admLoadRooms();
+      else alert(r.error || 'Delete failed');
+    }
+  }
+
+  function admOpenModal(room) {
+    document.getElementById('adm-room-id').value    = room ? room.id : '';
+    document.getElementById('adm-room-name').value  = room ? room.name : '';
+    document.getElementById('adm-room-topic').value = room ? (room.topic||'') : '';
+    document.getElementById('adm-room-bg').value    = room ? (room.bg||'') : '';
+    document.getElementById('adm-room-max').value   = room ? (room.max_users||200) : 200;
+    document.getElementById('adm-room-featured').checked = room ? !!room.featured : false;
+    document.getElementById('adm-modal-title').textContent = room ? 'Edit Room' : 'New Room';
+    document.getElementById('adm-room-msg').textContent = '';
+    document.getElementById('adm-room-modal').classList.add('open');
+    setTimeout(() => document.getElementById('adm-room-name').focus(), 80);
+  }
+  function admCloseModal() { document.getElementById('adm-room-modal').classList.remove('open'); }
+
+  async function admSaveRoom() {
+    const id    = document.getElementById('adm-room-id').value;
+    const name  = document.getElementById('adm-room-name').value.trim();
+    const topic = document.getElementById('adm-room-topic').value.trim();
+    const bg    = document.getElementById('adm-room-bg').value.trim();
+    const max   = parseInt(document.getElementById('adm-room-max').value) || 200;
+    const feat  = document.getElementById('adm-room-featured').checked;
+    const msg   = document.getElementById('adm-room-msg');
+    if (!name) { msg.textContent = 'Name is required.'; return; }
+    msg.textContent = '';
+    const url    = id ? `/api/admin/rooms/${id}` : '/api/admin/rooms';
+    const method = id ? 'PATCH' : 'POST';
+    try {
+      const res = await fetch(url, { method, headers:{'Content-Type':'application/json'}, body:JSON.stringify({ name, topic, bg, max_users:max, featured:feat }) }).then(r => r.json());
+      if (res.ok || res.id) { admCloseModal(); admLoadRooms(); }
+      else msg.textContent = res.error || 'Save failed.';
+    } catch(e) { msg.textContent = 'Network error.'; }
+  }
+
+  async function admLoadUsers(q = '') {
+    const list = document.getElementById('adm-users-list');
+    list.innerHTML = '<div class="adm-empty">Loading…</div>';
+    try {
+      const url = q ? `/api/admin/users?q=${encodeURIComponent(q)}` : '/api/admin/users';
+      const rows = await fetch(url).then(r => r.json());
+      if (!rows.length) { list.innerHTML = '<div class="adm-empty">No users found.</div>'; return; }
+      const RANK_LABELS = ['Guest','Member','Moderator','Super Mod','Admin','Owner'];
+      list.innerHTML = rows.map(u => {
+        const rankLabel = RANK_LABELS[u.rank||0] || `Rank ${u.rank}`;
+        return `<div class="adm-row">
+          <img src="/web_gear/av/${Math.max(1,u.avatar||1)}.png" style="width:32px;height:32px;border-radius:50%;flex-shrink:0" onerror="this.src='/web_gear/av/1.png'" alt="">
+          <div class="adm-row-info">
+            <div class="adm-row-name">${esc(u.nickname||u.username)} ${u.rank >= 4 ? `<span class="adm-badge adm-badge-rank">${rankLabel}</span>`:''} ${u.banned ? '<span class="adm-badge adm-badge-banned">Banned</span>':''}</div>
+            <div class="adm-row-sub">@${esc(u.username)} · #${u.id} · ⬡ ${(u.xats||0).toLocaleString()} Phaze</div>
+          </div>
+          <div class="adm-row-actions">
+            <select class="adm-rank-sel" data-uid="${u.id}" style="padding:5px 8px;background:rgba(15,15,30,.9);border:1px solid rgba(124,58,237,.3);border-radius:6px;color:#e2d9f3;font-size:11px;font-family:inherit;cursor:pointer">
+              ${[0,1,2,3,4,5].map(r => `<option value="${r}" ${(u.rank||0)===r?'selected':''}>${RANK_LABELS[r]||'Rank '+r}</option>`).join('')}
+            </select>
+            <button class="adm-btn-${u.banned?'sm':'danger'}" data-action="${u.banned?'unban':'ban'}" data-uid="${u.id}">${u.banned?'Unban':'Ban'}</button>
+          </div>
+        </div>`;
+      }).join('');
+      // Rank change
+      list.querySelectorAll('.adm-rank-sel').forEach(sel => {
+        sel.addEventListener('change', async () => {
+          const res = await fetch(`/api/admin/users/${sel.dataset.uid}`, { method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ rank: parseInt(sel.value) }) }).then(r => r.json());
+          if (!res.ok) { sel.value = sel.dataset.orig; alert(res.error || 'Failed'); }
+        });
+        sel.dataset.orig = sel.value;
+      });
+      // Ban/unban
+      list.querySelectorAll('[data-action]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const ban = btn.dataset.action === 'ban';
+          if (ban && !confirm('Ban this user?')) return;
+          const res = await fetch(`/api/admin/users/${btn.dataset.uid}`, { method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ banned: ban }) }).then(r => r.json());
+          if (res.ok) admLoadUsers(document.getElementById('adm-user-search').value.trim());
+          else alert(res.error || 'Failed');
+        });
+      });
+    } catch(e) { list.innerHTML = '<div class="adm-empty">Failed to load users.</div>'; }
+  }
+
+  async function admLoadEconomy() {
+    const list = document.getElementById('adm-economy-list');
+    list.innerHTML = '<div class="adm-empty">Loading…</div>';
+    try {
+      const rows = await fetch('/api/admin/economy').then(r => r.json());
+      if (!rows.length) { list.innerHTML = '<div class="adm-empty">No data.</div>'; return; }
+      list.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:13px">
+        <thead><tr style="color:rgba(255,255,255,.35);font-size:11px;text-transform:uppercase;letter-spacing:.05em">
+          <th style="text-align:left;padding:6px 10px">#</th>
+          <th style="text-align:left;padding:6px 10px">User</th>
+          <th style="text-align:right;padding:6px 10px">Phaze</th>
+          <th style="text-align:right;padding:6px 10px">Days</th>
+        </tr></thead>
+        <tbody>${rows.map((u,i) => `<tr style="border-top:1px solid rgba(124,58,237,.1)">
+          <td style="padding:8px 10px;color:rgba(255,255,255,.35)">${i+1}</td>
+          <td style="padding:8px 10px;color:#e2d9f3">${esc(u.nickname||u.username)} <span style="color:rgba(255,255,255,.35);font-size:11px">@${esc(u.username)}</span></td>
+          <td style="padding:8px 10px;text-align:right;color:#a78bfa;font-weight:700">⬡ ${(u.xats||0).toLocaleString()}</td>
+          <td style="padding:8px 10px;text-align:right;color:rgba(255,255,255,.4)">${u.days||0}</td>
+        </tr>`).join('')}</tbody></table>`;
+    } catch(e) { list.innerHTML = '<div class="adm-empty">Failed to load economy data.</div>'; }
+  }
+
+  async function admGivePhaze() {
+    const uid = parseInt(document.getElementById('adm-give-uid').value);
+    const amt = parseInt(document.getElementById('adm-give-amt').value);
+    const msg = document.getElementById('adm-give-msg');
+    if (!uid || !amt) { msg.style.color='#f87171'; msg.textContent='Enter a user ID and amount.'; return; }
+    try {
+      const res = await fetch('/api/admin/economy/give', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ uid, amount: amt }) }).then(r => r.json());
+      if (res.ok) { msg.style.color='#a78bfa'; msg.textContent=`Done — user #${uid} now has ⬡ ${res.newBalance?.toLocaleString()}`; admLoadEconomy(); }
+      else { msg.style.color='#f87171'; msg.textContent=res.error||'Failed.'; }
+    } catch(e) { msg.style.color='#f87171'; msg.textContent='Network error.'; }
+  }
+
+  // ── Login API ─────────────────────────────────────────────────────────
+  document.getElementById('login-btn')?.addEventListener('click', doLogin);
+  document.getElementById('login-password')?.addEventListener('keydown', e => { if (e.key==='Enter') doLogin(); });
+
+  async function doLogin() {
+    const btn=document.getElementById('login-btn'), err=document.getElementById('login-error');
+    const user=document.getElementById('login-username').value.trim();
+    const pass=document.getElementById('login-password').value;
+    if (!user||!pass) { showAuthErr(err,'Please enter username and password.'); return; }
+    btn.disabled=true; btn.textContent='Signing in…'; err.style.display='none';
+    try {
+      const res=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:user,password:pass})});
+      const data=await res.json();
+      if (data.ok) {
+        setNavUser(data.user);
+        showView('landing', true);
+        joinRoom(1,data.user.username,{uid:data.user.id,k1:data.user.k1,k2:data.user.k2,avatar:data.user.avatar,rank:data.user.rank,roomName:'Lobby'});
+      } else {
+        showAuthErr(err,data.error||'Invalid username or password.');
+        btn.disabled=false; btn.textContent='Sign In';
+      }
+    } catch(e) { showAuthErr(err,'Network error — please try again.'); btn.disabled=false; btn.textContent='Sign In'; }
+  }
+
+  // ── Register API ──────────────────────────────────────────────────────
+  document.getElementById('register-btn')?.addEventListener('click', doRegister);
+  document.getElementById('reg-confirm')?.addEventListener('keydown', e => { if (e.key==='Enter') doRegister(); });
+
+  async function doRegister() {
+    const btn=document.getElementById('register-btn'), err=document.getElementById('register-error');
+    const username=document.getElementById('reg-username').value.trim();
+    const nickname=document.getElementById('reg-nickname').value.trim();
+    const email=document.getElementById('reg-email').value.trim();
+    const password=document.getElementById('reg-password').value;
+    const confirm=document.getElementById('reg-confirm').value;
+    err.style.display='none';
+    if (!username||!email||!password) { showAuthErr(err,'Please fill in all required fields.'); return; }
+    if (password!==confirm) { showAuthErr(err,'Passwords do not match.'); return; }
+    if (password.length<6) { showAuthErr(err,'Password must be at least 6 characters.'); return; }
+    btn.disabled=true; btn.textContent='Creating account…';
+    try {
+      const res=await fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,nickname,email,password})});
+      const data=await res.json();
+      if (data.ok) {
+        const me = await fetch('/api/me').then(r=>r.json()).catch(()=>({}));
+        if (me.user) setNavUser(me.user);
+        showView('landing', true);
+        joinRoom(1,username,{uid:data.id,roomName:'Lobby'});
+      } else {
+        showAuthErr(err,data.error||'Registration failed.');
+        btn.disabled=false; btn.textContent='Create Account';
+      }
+    } catch(e) { showAuthErr(err,'Network error — please try again.'); btn.disabled=false; btn.textContent='Create Account'; }
+  }
+
+  function showAuthErr(el,msg) { el.textContent=msg; el.style.display='block'; }
+
+  // ── Utils ─────────────────────────────────────────────────────────────────
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  // ── Route on load — LAST, after every declaration above is initialized ────
+  showView(VIEWS[location.pathname] || 'landing', false);
+
+})();
+</script>
+</body>
+</html>
